@@ -42,9 +42,13 @@ const command = {
                 return;
             }
 
-            const linhas = rifas.map(rifa =>
-                `🎟️ **${rifa.numero}** — ${rifa.nome} | ${rifa.contacto}`
-            );
+            const linhas = [...rifas]
+                .sort((a, b) => {
+                    return Number(a.numero) - Number(b.numero);
+                })
+                .map(rifa =>
+                    `🎟️ **${rifa.numero}** — ${rifa.nome} | ${rifa.contacto}`
+                );
 
             const embeds: EmbedBuilder[] = [];
 
