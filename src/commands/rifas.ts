@@ -1,5 +1,5 @@
 
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,12 +18,12 @@ function loadRifas(): Rifa[] {
     return JSON.parse(fs.readFileSync(dataFile, 'utf-8')) as Rifa[];
 }
 
-const command: BotCommand = {
+const command = {
     data: new SlashCommandBuilder()
         .setName('rifas')
         .setDescription('Ver todas as rifas registadas'),
 
-    async execute(interaction) {
+    async execute(interaction: ChatInputCommandInteraction) {
         if (!hasAllowedRole(interaction, RIFA_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Não tens autorização para utilizar este comando.',
