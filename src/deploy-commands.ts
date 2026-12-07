@@ -1,3 +1,4 @@
+
 import 'dotenv/config';
 
 import {
@@ -8,9 +9,9 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
-const CLIENT_ID = process.env.CLIENT_ID;
-const GUILD_ID = process.env.GUILD_ID;
+const DISCORD_TOKEN: string = process.env.DISCORD_TOKEN ?? '';
+const CLIENT_ID: string = process.env.CLIENT_ID ?? '';
+const GUILD_ID: string = process.env.GUILD_ID ?? '';
 
 if (!DISCORD_TOKEN || !CLIENT_ID || !GUILD_ID) {
     throw new Error(
@@ -18,12 +19,11 @@ if (!DISCORD_TOKEN || !CLIENT_ID || !GUILD_ID) {
     );
 }
 
-// Register the bot's slash commands.
 async function deployCommands(): Promise<void> {
     const commandsPath = path.join(__dirname, 'commands');
 
     const commandFiles = fs.readdirSync(commandsPath)
-        .filter(file => file.endsWith('.ts') || file.endsWith('.js'));
+        .filter(file => file.endsWith('.js'));
 
     const commands = commandFiles.map(file => {
         const command = require(
