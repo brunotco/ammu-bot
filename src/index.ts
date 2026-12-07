@@ -33,16 +33,26 @@ client.commands = new Collection<string, BotCommand>();
 const commandsPath = path.join(__dirname, 'commands');
 
 const commandFiles = fs.readdirSync(commandsPath)
-    .filter(file => file.endsWith('.ts') || file.endsWith('.js'));
+    .filter(file => file.endsWith('.js'));
 
 for (const file of commandFiles) {
-    const command: BotCommand = require(
+    const commandModule = require(
         path.join(commandsPath, file)
-    ).default;
+    ) as Record<string, BotCommand>;
 
-    client.commands.set(command.data.name, command);
+    for (const command of Object.values(commandModule)) {
+        if (
+            !command ||
+            !command.data ||
+            typeof command.execute !== 'function'
+        ) {
+            continue;
+        }
 
-    console.log(`Loaded command: ${command.data.name}`);
+        client.commands.set(command.data.name, command);
+
+        console.log(`Loaded command: ${command.data.name}`);
+    }
 }
 
 // Register events
