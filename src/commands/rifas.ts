@@ -1,6 +1,7 @@
 import {
     SlashCommandBuilder,
-    EmbedBuilder
+    EmbedBuilder,
+    ChatInputCommandInteraction
 } from 'discord.js';
 
 import type { BotCommand } from '../types/index.js';
@@ -62,7 +63,7 @@ export const rifaCommand = {
                 .setMaxLength(20)
         ),
 
-    async execute(interaction) {
+    async execute(interaction: ChatInputCommandInteraction) {
         const nome = interaction.options.getString('nome', true).trim();
         const contacto = interaction.options.getString('contacto', true).trim();
         const numero = interaction.options.getString('numero', true).trim();
