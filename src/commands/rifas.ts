@@ -1,6 +1,5 @@
 
 import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
-import type { BotCommand } from '../types/index.js';
 import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
