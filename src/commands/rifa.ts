@@ -23,7 +23,7 @@ function saveRifas(rifas: Rifa[]): void {
     fs.writeFileSync(dataFile, JSON.stringify(rifas, null, 2), 'utf-8');
 }
 
-const command: BotCommand = {
+const command = {
     data: new SlashCommandBuilder()
         .setName('rifa')
         .setDescription('Registar um bilhete de rifa')
