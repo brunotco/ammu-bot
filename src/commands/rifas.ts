@@ -1,4 +1,3 @@
-
 import {
     SlashCommandBuilder,
     EmbedBuilder
@@ -40,7 +39,7 @@ function saveRifas(rifas: Rifa[]): void {
 }
 
 // /rifa - Register a ticket
-export const rifaCommand: BotCommand = {
+export const rifaCommand = {
     data: new SlashCommandBuilder()
         .setName('rifa')
         .setDescription('Registar um bilhete de rifa')
