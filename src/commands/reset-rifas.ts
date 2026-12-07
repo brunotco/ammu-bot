@@ -6,6 +6,8 @@ import {
 
 import type { BotCommand } from '../types/index.js';
 
+import { RESET_RIFAS_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
+
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -31,6 +33,14 @@ const command = {
         ),
 
     async execute(interaction: ChatInputCommandInteraction) {
+        if (!hasAllowedRole(interaction, RESET_RIFAS_ROLE_IDS)) {
+            await interaction.reply({
+                content: '❌ Apenas o Patrão pode utilizar este comando.',
+                ephemeral: true
+            });
+            return;
+        }
+        
         const confirmacao = interaction.options.getString(
             'confirmacao',
             true
