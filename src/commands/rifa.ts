@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import type { BotCommand } from '../types/index.js';
+import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -43,6 +44,14 @@ const command = {
                 .setMaxLength(100)),
 
     async execute(interaction: ChatInputCommandInteraction) {
+        if (!hasAllowedRole(interaction, RIFA_ROLE_IDS)) {
+            await interaction.reply({
+                content: '❌ Não tens autorização para utilizar este comando.',
+                ephemeral: true
+            });
+            return;
+        }
+        
         const numero = interaction.options.getString('numero', true).trim();
         const nome = interaction.options.getString('nome', true).trim();
         const contacto = interaction.options.getString('contacto', true).trim();
