@@ -1,21 +1,25 @@
-const {
+import {
     SlashCommandBuilder,
     EmbedBuilder
-} = require('discord.js');
+} from 'discord.js';
 
-module.exports = {
+import type { BotCommand } from '../types/index.js';
+
+const command: BotCommand = {
     data: new SlashCommandBuilder()
         .setName('info')
         .setDescription('Show bot information'),
 
-    async execute(interaction, client) {
+    async execute(interaction) {
+        const client = interaction.client;
+
         const embed = new EmbedBuilder()
             .setColor(0x5865F2)
             .setTitle('Bot Information')
             .addFields(
                 {
                     name: 'Bot Name',
-                    value: client.user.username,
+                    value: client.user?.username ?? 'Unknown',
                     inline: true
                 },
                 {
@@ -31,6 +35,10 @@ module.exports = {
             )
             .setTimestamp();
 
-        await interaction.reply({ embeds: [embed] });
+        await interaction.reply({
+            embeds: [embed]
+        });
     }
 };
+
+export default command;
