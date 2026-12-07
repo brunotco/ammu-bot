@@ -1,6 +1,5 @@
-
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
+import { RIFA_ROLE_IDS, BOT_CHANNEL_ID, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,6 +23,13 @@ const command = {
         .setDescription('Ver todas as rifas registadas'),
 
     async execute(interaction: ChatInputCommandInteraction) {
+        if (interaction.channelId !== BOT_CHANNEL_ID) {
+            await interaction.reply({
+                content: '❌ Os comandos do bot só podem ser utilizados no canal <#1579541671895638156>.',
+                ephemeral: true
+            });
+            return;
+        }
         if (!hasAllowedRole(interaction, RIFA_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Não tens autorização para utilizar este comando.',
