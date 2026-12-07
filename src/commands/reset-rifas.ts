@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { RESET_RIFAS_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
+import { RESET_RIFAS_ROLE_IDS, BOT_CHANNEL_ID, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,6 +22,13 @@ const command = {
         ),
 
     async execute(interaction: ChatInputCommandInteraction) {
+        if (interaction.channelId !== BOT_CHANNEL_ID) {
+            await interaction.reply({
+                content: '❌ Os comandos do bot só podem ser utilizados no canal <#1579541671895638156>.',
+                ephemeral: true
+            });
+            return;
+        }
         if (!hasAllowedRole(interaction, RESET_RIFAS_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Apenas o Patrão pode utilizar este comando.',
