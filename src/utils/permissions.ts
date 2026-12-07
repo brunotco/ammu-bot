@@ -8,7 +8,8 @@ export const RIFA_ROLE_IDS = [
 ];
 
 export const RESET_RIFAS_ROLE_IDS = [
-    '1503051539827130378' // Patrão
+    '1503051874872463533', // Gerente
+    '1503051539827130378'  // Patrão
 ];
 
 export function hasAllowedRole(
