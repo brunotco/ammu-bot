@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/deploy-commands.js && node dist/index.js"
+    "start": "node dist/deploy-commands.js && node dist/index.js",
     "deploy": "tsx src/deploy-commands.ts",
     "deploy:build": "node dist/deploy-commands.js",
     "typecheck": "tsc --noEmit"
