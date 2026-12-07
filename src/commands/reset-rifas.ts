@@ -1,7 +1,7 @@
-
 import {
     SlashCommandBuilder,
-    PermissionsBitField
+    PermissionsBitField,
+    ChatInputCommandInteraction
 } from 'discord.js';
 
 import type { BotCommand } from '../types/index.js';
@@ -30,7 +30,7 @@ const command = {
                 )
         ),
 
-    async execute(interaction) {
+    async execute(interaction: ChatInputCommandInteraction) {
         const confirmacao = interaction.options.getString(
             'confirmacao',
             true
