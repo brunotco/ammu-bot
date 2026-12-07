@@ -1,6 +1,8 @@
 
 import type { ChatInputCommandInteraction } from 'discord.js';
 
+export const BOT_CHANNEL_ID = '1579541671895638156';
+
 export const RIFA_ROLE_IDS = [
     '1503051973191143504', // Funcionário
     '1503051656378585088', // Supervisor
