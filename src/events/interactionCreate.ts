@@ -1,7 +1,7 @@
+
 import {
     Client,
-    Interaction,
-    MessageFlags
+    Interaction
 } from 'discord.js';
 
 export default {
@@ -27,7 +27,7 @@ export default {
 
             const response = {
                 content: 'An error occurred while executing this command.',
-                flags: MessageFlags.Ephemeral
+                ephemeral: true
             };
 
             if (interaction.replied || interaction.deferred) {
