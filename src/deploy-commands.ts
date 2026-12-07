@@ -1,9 +1,9 @@
-
 import 'dotenv/config';
 
 import {
     REST,
-    Routes
+    Routes,
+    SlashCommandBuilder
 } from 'discord.js';
 
 import fs from 'node:fs';
@@ -25,18 +25,32 @@ async function deployCommands(): Promise<void> {
     const commandFiles = fs.readdirSync(commandsPath)
         .filter(file => file.endsWith('.js'));
 
-    const commands = commandFiles.map(file => {
-        const command = require(
-            path.join(commandsPath, file)
-        ).default;
+    const commands: ReturnType<SlashCommandBuilder['toJSON']>[] = [];
 
-        return command.data.toJSON();
-    });
+    for (const file of commandFiles) {
+        const commandModule = require(
+            path.join(commandsPath, file)
+        ) as Record<string, {
+            data?: {
+                toJSON: () => ReturnType<SlashCommandBuilder['toJSON']>
+            }
+        }>;
+
+        for (const command of Object.values(commandModule)) {
+            if (
+                command?.data &&
+                typeof command.data.toJSON === 'function'
+            ) {
+                commands.push(command.data.toJSON());
+            }
+        }
+    }
 
     const rest = new REST({ version: '10' })
         .setToken(DISCORD_TOKEN);
 
     console.log('Registering slash commands...');
+    console.log('Commands:', commands.map(command => command.name));
 
     await rest.put(
         Routes.applicationGuildCommands(
