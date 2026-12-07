@@ -1,13 +1,5 @@
-import {
-    SlashCommandBuilder,
-    PermissionsBitField,
-    ChatInputCommandInteraction
-} from 'discord.js';
-
-import type { BotCommand } from '../types/index.js';
-
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { RESET_RIFAS_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
-
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,9 +10,6 @@ const command = {
     data: new SlashCommandBuilder()
         .setName('reset-rifas')
         .setDescription('Apagar todos os bilhetes registados')
-        .setDefaultMemberPermissions(
-            PermissionsBitField.Flags.Administrator
-        )
         .addStringOption(option =>
             option
                 .setName('confirmacao')
