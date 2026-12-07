@@ -18,6 +18,7 @@ if (!DISCORD_TOKEN || !CLIENT_ID || !GUILD_ID) {
     );
 }
 
+// Register the bot's slash commands.
 async function deployCommands(): Promise<void> {
     const commandsPath = path.join(__dirname, 'commands');
 
