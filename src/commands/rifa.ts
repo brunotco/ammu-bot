@@ -1,5 +1,4 @@
-
-import { SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import type { BotCommand } from '../types/index.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +42,7 @@ const command = {
                 .setRequired(true)
                 .setMaxLength(100)),
 
-    async execute(interaction) {
+    async execute(interaction: ChatInputCommandInteraction) {
         const numero = interaction.options.getString('numero', true).trim();
         const nome = interaction.options.getString('nome', true).trim();
         const contacto = interaction.options.getString('contacto', true).trim();
