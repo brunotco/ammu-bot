@@ -45,6 +45,12 @@ export const rifaCommand = {
         .setName('rifa')
         .setDescription('Registar um bilhete de rifa')
         .addStringOption(option =>
+            option.setName('numero')
+                .setDescription('Número do bilhete')
+                .setRequired(true)
+                .setMaxLength(20)
+        )
+        .addStringOption(option =>
             option.setName('nome')
                 .setDescription('Nome do participante')
                 .setRequired(true)
@@ -55,13 +61,8 @@ export const rifaCommand = {
                 .setDescription('Contacto do participante')
                 .setRequired(true)
                 .setMaxLength(100)
-        )
-        .addStringOption(option =>
-            option.setName('numero')
-                .setDescription('Número do bilhete')
-                .setRequired(true)
-                .setMaxLength(20)
         ),
+
 
     async execute(interaction: ChatInputCommandInteraction) {
         const nome = interaction.options.getString('nome', true).trim();
