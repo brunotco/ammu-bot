@@ -12,7 +12,7 @@ import path from 'node:path';
 const dataDirectory = path.join(process.cwd(), 'data');
 const dataFile = path.join(dataDirectory, 'rifas.json');
 
-const command: BotCommand = {
+const command = {
     data: new SlashCommandBuilder()
         .setName('reset-rifas')
         .setDescription('Apagar todos os bilhetes registados')
