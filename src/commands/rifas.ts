@@ -1,6 +1,7 @@
 
 import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
 import type { BotCommand } from '../types/index.js';
+import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,6 +25,14 @@ const command: BotCommand = {
         .setDescription('Ver todas as rifas registadas'),
 
     async execute(interaction) {
+        if (!hasAllowedRole(interaction, RIFA_ROLE_IDS)) {
+            await interaction.reply({
+                content: '❌ Não tens autorização para utilizar este comando.',
+                ephemeral: true
+            });
+            return;
+        }
+        
         try {
             const rifas = loadRifas();
 
