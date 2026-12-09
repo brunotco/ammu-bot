@@ -1,10 +1,18 @@
-export const VENDAS_CHANNEL_ID = '1503062061322735777';
 
+export const VENDAS_CHANNEL_LIMPO_ID = '1503062015822794917';
+export const VENDAS_CHANNEL_SUJO_ID = '1503062061322735777';
+
+// Cargo autorizado a registar vendas, ser selecionado como vendedor e consultar pagamentos
 export const VENDA_ROLE_IDS = [
-    '1503051539827130378', // Patrão
-    '1503051874872463533'  // Gerente
+    '1580248399968608386'
 ];
 
+// Cargo autorizado a processar pagamentos
+export const VENDAS_PROCESSAR_ROLE_IDS = [
+    '1503051539827130378'
+];
+
+// Cargos excluídos da seleção de clientes
 export const VENDA_EXCLUDED_ROLE_IDS = [
     '1507071026566008893',
     '1559540835698081893',

@@ -1,27 +1,69 @@
 
 import {
     SlashCommandBuilder,
-    EmbedBuilder
-} from 'discord.js';
-
-import type {
     ChatInputCommandInteraction,
-    AutocompleteInteraction
+    EmbedBuilder,
+    ChannelType
 } from 'discord.js';
 
 import {
-    VENDAS_CHANNEL_ID,
     VENDA_ROLE_IDS,
-    VENDA_EXCLUDED_ROLE_IDS
+    VENDA_EXCLUDED_ROLE_IDS,
+    VENDAS_CHANNEL_LIMPO_ID,
+    VENDAS_CHANNEL_SUJO_ID
 } from '../utils/permissions/vendas.js';
 
 import { hasAllowedRole } from '../utils/permissions/common.js';
 
+import fs from 'node:fs';
+import path from 'node:path';
+
+interface Venda {
+    id: string;
+    funcionarioId: string;
+    funcionarioNome: string;
+    tipo: 'sujo' | 'limpo';
+    valor: number;
+    clienteId: string;
+    clienteNome: string;
+    data: string;
+}
+
+const dataDirectory = path.join(process.cwd(), 'data');
+const dataFile = path.join(dataDirectory, 'vendas.json');
+
+function carregarVendas(): Venda[] {
+    if (!fs.existsSync(dataFile)) {
+        return [];
+    }
+
+    return JSON.parse(fs.readFileSync(dataFile, 'utf8')) as Venda[];
+}
+
+function guardarVendas(vendas: Venda[]): void {
+    fs.mkdirSync(dataDirectory, { recursive: true });
+
+    fs.writeFileSync(
+        dataFile,
+        JSON.stringify(vendas, null, 2),
+        'utf8'
+    );
+}
 
 const command = {
     data: new SlashCommandBuilder()
         .setName('venda')
         .setDescription('Registar uma venda')
+        .addStringOption(option =>
+            option
+                .setName('tipo')
+                .setDescription('Tipo de venda')
+                .setRequired(true)
+                .addChoices(
+                    { name: 'Sujo', value: 'sujo' },
+                    { name: 'Limpo', value: 'limpo' }
+                )
+        )
         .addNumberOption(option =>
             option
                 .setName('valor')
@@ -29,38 +71,12 @@ const command = {
                 .setRequired(true)
                 .setMinValue(0.01)
         )
-        .addStringOption(option =>
+        .addRoleOption(option =>
             option
                 .setName('cliente')
-                .setDescription('Pesquisar o cargo do cliente')
+                .setDescription('Cargo do cliente')
                 .setRequired(true)
-                .setAutocomplete(true)
         ),
-
-    async autocomplete(interaction: AutocompleteInteraction) {
-        if (!interaction.guild) {
-            await interaction.respond([]);
-            return;
-        }
-
-        const pesquisa = interaction.options
-            .getFocused()
-            .toLowerCase();
-
-        const cargos = interaction.guild.roles.cache
-            .filter(role =>
-                role.id !== interaction.guild!.id &&
-                !VENDA_EXCLUDED_ROLE_IDS.includes(role.id) &&
-                role.name.toLowerCase().includes(pesquisa)
-            )
-            .map(role => ({
-                name: role.name.slice(0, 100),
-                value: role.id
-            }))
-            .slice(0, 25);
-
-        await interaction.respond(cargos);
-    },
 
     async execute(interaction: ChatInputCommandInteraction) {
         if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
@@ -71,82 +87,91 @@ const command = {
             return;
         }
 
-        if (!interaction.guild) {
-            await interaction.reply({
-                content: 'Este comando só pode ser utilizado no servidor.',
-                ephemeral: true
-            });
-            return;
-        }
+        const tipo = interaction.options.getString('tipo', true) as
+            | 'sujo'
+            | 'limpo';
 
         const valor = interaction.options.getNumber('valor', true);
-        const clienteId = interaction.options.getString('cliente', true);
+        const cliente = interaction.options.getRole('cliente', true);
 
-        // Validar o cargo escolhido
-        const cliente = interaction.guild.roles.cache.get(clienteId);
-
-        if (
-            !cliente ||
-            cliente.id === interaction.guild.id ||
-            VENDA_EXCLUDED_ROLE_IDS.includes(cliente.id)
-        ) {
+        if (VENDA_EXCLUDED_ROLE_IDS.includes(cliente.id)) {
             await interaction.reply({
-                content: '❌ O cargo selecionado não é válido.',
+                content: '❌ Este cargo não pode ser selecionado como cliente.',
                 ephemeral: true
             });
             return;
         }
 
-        try {
-            const canal = await interaction.client.channels.fetch(
-                VENDAS_CHANNEL_ID
-            );
+        await interaction.deferReply({ ephemeral: true });
 
-            if (!canal || !canal.isTextBased() || !('send' in canal)) {
-                throw new Error('Canal de vendas inválido.');
+        try {
+            const channelId = tipo === 'sujo'
+                ? VENDAS_CHANNEL_SUJO_ID
+                : VENDAS_CHANNEL_LIMPO_ID;
+
+            const channel = await interaction.guild!.channels.fetch(channelId);
+
+            if (!channel || channel.type !== ChannelType.GuildText) {
+                await interaction.editReply(
+                    '❌ Não foi possível encontrar o canal de vendas configurado.'
+                );
+                return;
             }
 
-            const formatador = new Intl.NumberFormat('pt-PT', {
-                style: 'currency',
-                currency: 'EUR'
-            });
+            const venda: Venda = {
+                id: `${Date.now()}-${interaction.user.id}`,
+                funcionarioId: interaction.user.id,
+                funcionarioNome: interaction.user.username,
+                tipo,
+                valor,
+                clienteId: cliente.id,
+                clienteNome: cliente.name,
+                data: new Date().toISOString()
+            };
+
+            const vendas = carregarVendas();
+            vendas.push(venda);
+            guardarVendas(vendas);
 
             const embed = new EmbedBuilder()
-                .setColor(0x2ecc71)
-                .setTitle('🛒 Nova Venda')
+                .setTitle(tipo === 'sujo' ? '🧾 Nova Venda Suja' : '🧾 Nova Venda Limpa')
                 .addFields(
                     {
-                        name: '👤 Funcionário',
-                        value: `${interaction.user}`,
+                        name: 'Funcionário',
+                        value: `<@${interaction.user.id}>`,
                         inline: true
                     },
                     {
-                        name: '💰 Valor',
-                        value: formatador.format(valor),
+                        name: 'Valor',
+                        value: valor.toLocaleString('pt-PT', {
+                            style: 'currency',
+                            currency: 'EUR'
+                        }),
                         inline: true
                     },
                     {
-                        name: '🏷️ Cliente',
-                        value: `${cliente}`,
+                        name: 'Cliente',
+                        value: `<@&${cliente.id}>`,
                         inline: true
                     }
                 )
                 .setTimestamp();
 
-            await canal.send({ embeds: [embed] });
+            await channel.send({ embeds: [embed] });
 
-            await interaction.reply({
-                content: '✅ Venda registada com sucesso!',
-                ephemeral: true
-            });
+            await interaction.editReply(
+                `✅ Venda ${tipo} de ${valor.toLocaleString('pt-PT', {
+                    style: 'currency',
+                    currency: 'EUR'
+                })} registada com sucesso!`
+            );
 
         } catch (error) {
             console.error('Erro ao registar venda:', error);
 
-            await interaction.reply({
-                content: '❌ Ocorreu um erro ao registar a venda.',
-                ephemeral: true
-            });
+            await interaction.editReply(
+                '❌ Ocorreu um erro ao registar a venda.'
+            );
         }
     }
 };
