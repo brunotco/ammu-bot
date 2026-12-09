@@ -187,7 +187,7 @@ const command = {
             .setDescription(`Vendas pendentes de <@${vendedorId}>`)
             .addFields(
                 {
-                    name: '💶 Vendas Sujas',
+                    name: '💶 Vendas a Sujo',
                     value:
                         `Quantidade: **${vendasSujas.length}**\n` +
                         `Total vendido: **${formatarEuro(totalSujo)}**\n` +
@@ -195,7 +195,7 @@ const command = {
                     inline: false
                 },
                 {
-                    name: '💵 Vendas Limpas',
+                    name: '💵 Vendas a Limpo',
                     value:
                         `Quantidade: **${vendasLimpas.length}**\n` +
                         `Total vendido: **${formatarEuro(totalLimpo)}**\n` +
@@ -265,7 +265,7 @@ const command = {
             pagamentosPendentes.delete(token);
 
             await interaction.update({
-                content: 'ℹ️ Pagamento cancelado. Nenhuma venda foi removida.',
+                content: '❌ Pagamento cancelado. Nenhuma venda foi removida.',
                 embeds: [],
                 components: []
             });
@@ -355,7 +355,7 @@ const command = {
             .setDescription(`Pagamento de <@${pagamento.vendedorId}>`)
             .addFields(
                 {
-                    name: '💶 Vendas Sujas',
+                    name: '💶 Vendas a Sujo',
                     value:
                         `Quantidade: **${vendasPagas.filter(v => v.tipo === 'sujo').length}**\n` +
                         `Total vendido: **${formatarEuro(totalSujo)}**\n` +
@@ -363,7 +363,7 @@ const command = {
                     inline: false
                 },
                 {
-                    name: '💵 Vendas Limpas',
+                    name: '💵 Vendas a Limpo',
                     value:
                         `Quantidade: **${vendasPagas.filter(v => v.tipo === 'limpo').length}**\n` +
                         `Total vendido: **${formatarEuro(totalLimpo)}**\n` +

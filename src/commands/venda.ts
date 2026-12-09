@@ -160,8 +160,8 @@ const command = {
             const embed = new EmbedBuilder()
                 .setTitle(
                     tipo === 'sujo'
-                        ? '🧾 Nova Venda Suja'
-                        : '🧾 Nova Venda Limpa'
+                        ? '🧾 Venda a Sujo'
+                        : '🧾 Venda a Limpo'
                 )
                 .addFields(
                     {
