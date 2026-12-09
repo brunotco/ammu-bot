@@ -92,12 +92,12 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
         .setDescription(`📅 **${formatWeek(getWeekId())}**`)
         .addFields(
             {
-                name: '💷 Vendas Sujas',
+                name: '💷 Sujo',
                 value: `**${formatarEuro(totalSujo)}**`,
                 inline: true
             },
             {
-                name: '💵 Vendas Limpas',
+                name: '💵 Limpo',
                 value: `**${formatarEuro(totalLimpo)}**`,
                 inline: true
             },
