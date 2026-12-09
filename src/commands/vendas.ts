@@ -77,36 +77,35 @@ function agruparPorSemana(vendas: Venda[]): Map<string, Venda[]> {
 }
 
 function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
-    const semanas = agruparPorSemana(vendas);
+    const totalSujo = vendas
+        .filter(v => v.tipo === 'sujo')
+        .reduce((soma, v) => soma + v.valor, 0);
+
+    const totalLimpo = vendas
+        .filter(v => v.tipo === 'limpo')
+        .reduce((soma, v) => soma + v.valor, 0);
+
+    const comissaoTotal = calcularTotalComissao(vendas);
+
     const embed = new EmbedBuilder()
-        .setTitle('💰 Resumo das vendas');
-
-    for (const [semanaId, vendasSemana] of semanas) {
-        const totalSujo = vendasSemana
-            .filter(v => v.tipo === 'sujo')
-            .reduce((soma, v) => soma + v.valor, 0);
-
-        const totalLimpo = vendasSemana
-            .filter(v => v.tipo === 'limpo')
-            .reduce((soma, v) => soma + v.valor, 0);
-
-        const comissao = calcularTotalComissao(vendasSemana);
-
-        embed.addFields({
-            name: `📅 ${formatWeek(semanaId)}`,
-            value:
-                `💷 Sujo: **${formatarEuro(totalSujo)}**\n` +
-                `💵 Limpo: **${formatarEuro(totalLimpo)}**\n` +
-                // `💼 Comissão: **${formatarEuro(comissao)}**`,
-            inline: false
-        });
-    }
-
-    embed.addFields({
-        name: '💼 Comissão',
-        value: `**${formatarEuro(comissao)}**`,
-        inline: false
-    });
+        .setTitle('💰 Resumo das vendas')
+        .addFields(
+            {
+                name: '💷 Vendas Sujas',
+                value: `**${formatarEuro(totalSujo)}**`,
+                inline: true
+            },
+            {
+                name: '💵 Vendas Limpas',
+                value: `**${formatarEuro(totalLimpo)}**`,
+                inline: true
+            },
+            {
+                name: '💼 Comissão',
+                value: `**${formatarEuro(comissaoTotal)}**`,
+                inline: false
+            }
+        );
 
     return embed.setTimestamp();
 }
