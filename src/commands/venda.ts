@@ -2,6 +2,7 @@
 import {
     SlashCommandBuilder,
     ChatInputCommandInteraction,
+    AutocompleteInteraction,
     EmbedBuilder,
     ChannelType
 } from 'discord.js';
@@ -71,12 +72,33 @@ const command = {
                 .setRequired(true)
                 .setMinValue(0.01)
         )
-        .addRoleOption(option =>
+        .addStringOption(option =>
             option
                 .setName('cliente')
-                .setDescription('Cargo do cliente')
+                .setDescription('Pesquisa o cargo do cliente')
                 .setRequired(true)
+                .setAutocomplete(true)
         ),
+
+    async autocomplete(interaction: AutocompleteInteraction) {
+        const pesquisa = interaction.options.getFocused().toLowerCase();
+
+        const cargos = await interaction.guild!.roles.fetch();
+
+        const escolhas = cargos
+            .filter(role =>
+                role.id !== interaction.guildId &&
+                !VENDA_EXCLUDED_ROLE_IDS.includes(role.id) &&
+                role.name.toLowerCase().includes(pesquisa)
+            )
+            .map(role => ({
+                name: role.name,
+                value: role.id
+            }))
+            .slice(0, 25);
+
+        await interaction.respond(escolhas);
+    },
 
     async execute(interaction: ChatInputCommandInteraction) {
         if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
@@ -92,11 +114,13 @@ const command = {
             | 'limpo';
 
         const valor = interaction.options.getNumber('valor', true);
-        const cliente = interaction.options.getRole('cliente', true);
+        const clienteId = interaction.options.getString('cliente', true);
 
-        if (VENDA_EXCLUDED_ROLE_IDS.includes(cliente.id)) {
+        const cliente = await interaction.guild!.roles.fetch(clienteId);
+
+        if (!cliente || VENDA_EXCLUDED_ROLE_IDS.includes(cliente.id)) {
             await interaction.reply({
-                content: '❌ Este cargo não pode ser selecionado como cliente.',
+                content: '❌ O cargo selecionado não é válido como cliente.',
                 ephemeral: true
             });
             return;
@@ -134,7 +158,11 @@ const command = {
             guardarVendas(vendas);
 
             const embed = new EmbedBuilder()
-                .setTitle(tipo === 'sujo' ? '🧾 Nova Venda Suja' : '🧾 Nova Venda Limpa')
+                .setTitle(
+                    tipo === 'sujo'
+                        ? '🧾 Nova Venda Suja'
+                        : '🧾 Nova Venda Limpa'
+                )
                 .addFields(
                     {
                         name: 'Funcionário',
