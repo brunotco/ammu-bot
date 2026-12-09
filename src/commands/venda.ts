@@ -81,23 +81,37 @@ const command = {
         ),
 
     async autocomplete(interaction: AutocompleteInteraction) {
-        const pesquisa = interaction.options.getFocused().toLowerCase();
+        try {
+            if (!interaction.guild) {
+                await interaction.respond([]);
+                return;
+            }
 
-        const cargos = await interaction.guild!.roles.fetch();
+            const pesquisa = interaction.options.getFocused().toLowerCase();
 
-        const escolhas = cargos
-            .filter(role =>
-                role.id !== interaction.guildId &&
-                !VENDA_EXCLUDED_ROLE_IDS.includes(role.id) &&
-                role.name.toLowerCase().includes(pesquisa)
-            )
-            .map(role => ({
-                name: role.name,
-                value: role.id
-            }))
-            .slice(0, 25);
+            const cargos = await interaction.guild.roles.fetch();
 
-        await interaction.respond(escolhas);
+            const escolhas = cargos
+                .filter(role =>
+                    role.id !== interaction.guildId &&
+                    !VENDA_EXCLUDED_ROLE_IDS.includes(role.id) &&
+                    role.name.toLowerCase().includes(pesquisa)
+                )
+                .map(role => ({
+                    name: role.name.substring(0, 100),
+                    value: role.id
+                }))
+                .slice(0, 25);
+
+            await interaction.respond(escolhas);
+
+        } catch (error) {
+            console.error('Erro no autocomplete de clientes:', error);
+
+            if (!interaction.responded) {
+                await interaction.respond([]).catch(() => {});
+            }
+        }
     },
 
     async execute(interaction: ChatInputCommandInteraction) {

@@ -93,34 +93,41 @@ const command = {
         ),
 
     async autocomplete(interaction: AutocompleteInteraction) {
-        const pesquisa = interaction.options.getFocused().toLowerCase();
+        try {
+            const pesquisa = interaction.options.getFocused().toLowerCase();
 
-        if (!interaction.guild) {
-            await interaction.respond([]);
-            return;
-        }
+            if (!interaction.guild) {
+                await interaction.respond([]);
+                return;
+            }
 
-        const cargosPermitidos = VENDA_ROLE_IDS;
+            const membros = await interaction.guild.members.fetch();
 
-        const membros = await interaction.guild.members.fetch();
-
-        const escolhas = membros
-            .filter(member =>
-                cargosPermitidos.some(roleId =>
-                    member.roles.cache.has(roleId)
-                ) &&
-                (
-                    member.displayName.toLowerCase().includes(pesquisa) ||
-                    member.user.username.toLowerCase().includes(pesquisa)
+            const escolhas = membros
+                .filter(member =>
+                    VENDA_ROLE_IDS.some(roleId =>
+                        member.roles.cache.has(roleId)
+                    ) &&
+                    (
+                        member.displayName.toLowerCase().includes(pesquisa) ||
+                        member.user.username.toLowerCase().includes(pesquisa)
+                    )
                 )
-            )
-            .map(member => ({
-                name: member.displayName,
-                value: member.id
-            }))
-            .slice(0, 25);
+                .map(member => ({
+                    name: member.displayName.substring(0, 100),
+                    value: member.id
+                }))
+                .slice(0, 25);
 
-        await interaction.respond(escolhas);
+            await interaction.respond(escolhas);
+
+        } catch (error) {
+            console.error('Erro no autocomplete de funcionários:', error);
+
+            if (!interaction.responded) {
+                await interaction.respond([]).catch(() => {});
+            }
+        }
     },
 
     async execute(interaction: ChatInputCommandInteraction) {
