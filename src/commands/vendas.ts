@@ -97,16 +97,16 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
             value:
                 `💷 Sujo: **${formatarEuro(totalSujo)}**\n` +
                 `💵 Limpo: **${formatarEuro(totalLimpo)}**\n` +
-                `💼 Comissão: **${formatarEuro(comissao)}**`,
+                // `💼 Comissão: **${formatarEuro(comissao)}**`,
             inline: false
         });
     }
 
-    // embed.addFields({
-    //     name: '💶 TOTAL A PAGAR',
-    //     value: `**${formatarEuro(calcularTotalComissao(vendas))}**`,
-    //     inline: false
-    // });
+    embed.addFields({
+        name: '💼 Comissão',
+        value: `**${formatarEuro(comissao)}**`,
+        inline: false
+    });
 
     return embed.setTimestamp();
 }
