@@ -195,9 +195,7 @@ const command = {
                 `✅ Venda ${tipo} de ${valor.toLocaleString('de-DE', {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0
-                }) + ' €'} registada com sucesso!\n` +
-                `📅 Semana: ${venda.semanaId}\n` +
-                '⏳ Estado: Pendente'
+                }) + ' €'} registada com sucesso!`
             );
 
         } catch (error) {

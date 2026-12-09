@@ -190,6 +190,19 @@ const command = {
         const semanaId =
             interaction.options.getString('semana') ?? getWeekId();
 
+        const semanaAtual = getWeekId();
+
+        if (semanaId >= semanaAtual) {
+            await interaction.reply({
+                content:
+                    '❌ Não é possível processar pagamentos da semana atual. ' +
+                    'A semana só poderá ser paga depois de terminar domingo, ' +
+                    'a partir de segunda-feira às 00:00 (hora de Lisboa).',
+                ephemeral: true
+            });
+            return;
+        }
+
         const membro = await interaction.guild!.members.fetch(vendedorId);
 
         if (!VENDA_ROLE_IDS.some(roleId =>
