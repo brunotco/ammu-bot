@@ -63,7 +63,7 @@ const command = {
     },
 
     async execute(interaction: ChatInputCommandInteraction) {
-        if (!hasAllowedRole(interaction, RIFA_ROLE_IDS)) {
+        if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Não tens autorização para registar vendas.',
                 ephemeral: true
