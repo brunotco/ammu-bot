@@ -79,7 +79,7 @@ function agruparPorSemana(vendas: Venda[]): Map<string, Venda[]> {
 function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
     const semanas = agruparPorSemana(vendas);
     const embed = new EmbedBuilder()
-        .setTitle('💰 Resumo do pagamento');
+        .setTitle('💰 Resumo das vendas');
 
     for (const [semanaId, vendasSemana] of semanas) {
         const totalSujo = vendasSemana
@@ -93,20 +93,20 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
         const comissao = calcularTotalComissao(vendasSemana);
 
         embed.addFields({
-            name: `📅 Semana ${formatWeek(semanaId)}`,
+            name: `📅 ${formatWeek(semanaId)}`,
             value:
-                `Vendas a Sujo: **${formatarEuro(totalSujo)}**\n` +
-                `Vendas a Limpo: **${formatarEuro(totalLimpo)}**\n` +
-                `Comissão da semana: **${formatarEuro(comissao)}**`,
+                `💷 Sujo: **${formatarEuro(totalSujo)}**\n` +
+                `💵 Limpo: **${formatarEuro(totalLimpo)}**\n` +
+                `💼 Comissão: **${formatarEuro(comissao)}**`,
             inline: false
         });
     }
 
-    embed.addFields({
-        name: '💶 TOTAL A PAGAR',
-        value: `**${formatarEuro(calcularTotalComissao(vendas))}**`,
-        inline: false
-    });
+    // embed.addFields({
+    //     name: '💶 TOTAL A PAGAR',
+    //     value: `**${formatarEuro(calcularTotalComissao(vendas))}**`,
+    //     inline: false
+    // });
 
     return embed.setTimestamp();
 }
@@ -373,11 +373,8 @@ const command = {
             }
 
             const embed = criarResumoPagamento(vendasVendedor)
-                .setTitle(`💰 Pagamentos — ${membro.displayName}`)
-                .setDescription(
-                    `Vendas pendentes da semana atual:\n` +
-                    `📅 **${formatWeek(semanaAtual)}**`
-                );
+                .setTitle(`💰 Vendas — ${membro.displayName}`)
+                .setDescription('Resumo da semana atual:');
 
             await interaction.reply({
                 embeds: [embed],
