@@ -13,23 +13,14 @@ export interface Venda {
     clienteId: string;
     clienteNome: string;
     data: string;
-
-    // Semana em que a venda foi registada (segunda-feira)
     semanaId: string;
-
-    // Estado do pagamento
     estadoPagamento: EstadoPagamento;
-
-    // Data em que o pagamento foi confirmado
     dataPagamento?: string;
 }
 
 const dataDirectory = path.join(process.cwd(), 'data');
 const vendasFile = path.join(dataDirectory, 'vendas.json');
 
-/**
- * Devolve a data local de Lisboa no formato YYYY-MM-DD.
- */
 function getLisbonDate(date: Date): string {
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Europe/Lisbon',
@@ -45,38 +36,24 @@ function getLisbonDate(date: Date): string {
     return `${year}-${month}-${day}`;
 }
 
-/**
- * Calcula o identificador da semana.
- * A semana começa à segunda-feira e termina ao domingo.
- */
 export function getWeekId(date: Date = new Date()): string {
     const localDate = getLisbonDate(date);
     const [year, month, day] = localDate.split('-').map(Number);
 
     const monday = new Date(Date.UTC(year, month - 1, day));
-
     const weekday = monday.getUTCDay();
     const daysSinceMonday = (weekday + 6) % 7;
-
     monday.setUTCDate(monday.getUTCDate() - daysSinceMonday);
 
     return monday.toISOString().slice(0, 10);
 }
 
-/**
- * Devolve o domingo correspondente a uma semana.
- */
 export function getWeekEnd(weekId: string): string {
     const date = new Date(`${weekId}T00:00:00.000Z`);
-
     date.setUTCDate(date.getUTCDate() + 6);
-
     return date.toISOString().slice(0, 10);
 }
 
-/**
- * Formata uma semana para apresentação.
- */
 export function formatWeek(weekId: string): string {
     const inicio = new Date(`${weekId}T00:00:00.000Z`);
     const fim = new Date(`${getWeekEnd(weekId)}T00:00:00.000Z`);
@@ -92,16 +69,10 @@ export function formatWeek(weekId: string): string {
     return `${formatar(inicio)} a ${formatar(fim)}`;
 }
 
-/**
- * Garante que a pasta data existe.
- */
 function garantirPasta(): void {
     fs.mkdirSync(dataDirectory, { recursive: true });
 }
 
-/**
- * Carrega todas as vendas.
- */
 export function carregarVendas(): Venda[] {
     garantirPasta();
 
@@ -112,20 +83,53 @@ export function carregarVendas(): Venda[] {
     try {
         const conteudo = fs.readFileSync(vendasFile, 'utf-8');
 
-        if (!conteudo.trim()) {
-            return [];
+        if (!conteudo.trim()) return [];
+
+        const vendas = JSON.parse(conteudo) as Venda[];
+
+        // Calcular a data limite: há 3 meses.
+        const dataLimite = new Date();
+        dataLimite.setMonth(dataLimite.getMonth() - 3);
+
+        // Manter todas as vendas pendentes.
+        // Remover apenas vendas pagas há mais de 3 meses.
+        const vendasFiltradas = vendas.filter(venda => {
+            if (
+                venda.estadoPagamento !== 'pago' ||
+                !venda.dataPagamento
+            ) {
+                return true;
+            }
+
+            const dataPagamento = new Date(venda.dataPagamento);
+
+            // Se a data for inválida, manter o registo por segurança.
+            if (Number.isNaN(dataPagamento.getTime())) {
+                return true;
+            }
+
+            return dataPagamento >= dataLimite;
+        });
+
+        // Guardar o ficheiro apenas se houve registos removidos.
+        if (vendasFiltradas.length !== vendas.length) {
+            const removidas = vendas.length - vendasFiltradas.length;
+
+            guardarVendas(vendasFiltradas);
+
+            console.log(
+                `🧹 Limpeza de vendas: ${removidas} registo(s) pago(s) com mais de 3 meses removido(s).`
+            );
         }
 
-        return JSON.parse(conteudo) as Venda[];
+        return vendasFiltradas;
+
     } catch (error) {
         console.error('Erro ao carregar vendas:', error);
         throw new Error('Não foi possível ler o ficheiro vendas.json.');
     }
 }
 
-/**
- * Guarda todas as vendas.
- */
 export function guardarVendas(vendas: Venda[]): void {
     garantirPasta();
 

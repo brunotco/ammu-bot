@@ -24,11 +24,12 @@ import {
     carregarVendas,
     guardarVendas,
     getWeekId,
-    formatWeek,
-    Venda
+    formatWeek
 } from '../utils/vendas-store.js';
 
-const pagamentosPendentes = new Map<
+import type { Venda } from '../utils/vendas-store.js';
+
+const vendasPendentes = new Map<
     string,
     {
         vendedorId: string;
@@ -75,21 +76,6 @@ function agruparPorSemana(vendas: Venda[]): Map<string, Venda[]> {
     );
 }
 
-function criarResumoPorSemana(vendas: Venda[]): string {
-    const semanas = agruparPorSemana(vendas);
-    const linhas: string[] = [];
-
-    for (const [semanaId, vendasSemana] of semanas) {
-        linhas.push(
-            `**${formatWeek(semanaId)}**`,
-            `Comissão pendente: **${formatarEuro(calcularTotalComissao(vendasSemana))}**`,
-            ''
-        );
-    }
-
-    return linhas.join('\n');
-}
-
 function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
     const semanas = agruparPorSemana(vendas);
     const embed = new EmbedBuilder()
@@ -129,8 +115,8 @@ let membrosCarregados = false;
 
 const command = {
     data: new SlashCommandBuilder()
-        .setName('pagamentos')
-        .setDescription('Consultar e processar pagamentos')
+        .setName('vendas')
+        .setDescription('Consultar e processar vendas')
 
         .addSubcommand(sub =>
             sub
@@ -153,7 +139,7 @@ const command = {
 
         .addSubcommand(sub =>
             sub
-                .setName('pagar')
+                .setName('pendentes')
                 .setDescription('Pagar todas as semanas anteriores de um vendedor')
                 .addStringOption(option =>
                     option
@@ -343,7 +329,7 @@ const command = {
             return;
         }
 
-        if (subcommand === 'pagar' &&
+        if (subcommand === 'pendentes' &&
             !hasAllowedRole(interaction, VENDAS_PROCESSAR_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Não tens autorização para processar pagamentos.',
@@ -420,7 +406,7 @@ const command = {
 
         const token = `${Date.now()}-${vendedorId}`;
 
-        pagamentosPendentes.set(token, {
+        vendasPendentes.set(token, {
             vendedorId,
             vendaIds: vendasVendedor.map(v => v.id)
         });
@@ -435,11 +421,11 @@ const command = {
 
         const botoes = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder()
-                .setCustomId(`pagamentos_confirmar:${token}`)
+                .setCustomId(`vendas_confirmar:${token}`)
                 .setLabel('Confirmar pagamento')
                 .setStyle(ButtonStyle.Success),
             new ButtonBuilder()
-                .setCustomId(`pagamentos_cancelar:${token}`)
+                .setCustomId(`vendas_cancelar:${token}`)
                 .setLabel('Cancelar')
                 .setStyle(ButtonStyle.Secondary)
         );
@@ -454,7 +440,7 @@ const command = {
 
     async button(interaction: ButtonInteraction) {
         const [acao, token] = interaction.customId.split(':');
-        const pagamento = pagamentosPendentes.get(token);
+        const pagamento = vendasPendentes.get(token);
 
         if (!pagamento) {
             await interaction.update({
@@ -466,8 +452,8 @@ const command = {
             return;
         }
 
-        if (acao === 'pagamentos_cancelar') {
-            pagamentosPendentes.delete(token);
+        if (acao === 'vendas_cancelar') {
+            vendasPendentes.delete(token);
 
             await interaction.update({
                 content: '❌ Pagamento cancelado. Nenhuma venda foi alterada.',
@@ -477,7 +463,7 @@ const command = {
             return;
         }
 
-        if (acao !== 'pagamentos_confirmar') return;
+        if (acao !== 'vendas_confirmar') return;
 
         if (!interaction.guild) {
             await interaction.update({
@@ -515,7 +501,7 @@ const command = {
         );
 
         if (vendasPagas.length === 0) {
-            pagamentosPendentes.delete(token);
+            vendasPendentes.delete(token);
 
             await interaction.update({
                 content: 'ℹ️ Estas vendas já não estão pendentes ou já não podem ser processadas.',
@@ -581,7 +567,7 @@ const command = {
         });
 
         guardarVendas(vendasAtualizadas);
-        pagamentosPendentes.delete(token);
+        vendasPendentes.delete(token);
 
         await interaction.update({
             content:

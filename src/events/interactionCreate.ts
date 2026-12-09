@@ -38,7 +38,7 @@ export default {
 
         // Tratar botões do comando pagamentos
         if (interaction.isButton()) {
-            const command = client.commands.get('pagamentos') as
+            const command = client.commands.get('vendas') as
                 | {
                     button?: (
                         interaction: ButtonInteraction
