@@ -9,14 +9,9 @@ import { BOT_CHANNEL_ID } from '../utils/permissions/common.js';
 
 export default {
     async execute(interaction: Interaction, client: Client): Promise<void> {
-
+        
         // Tratar autocomplete
         if (interaction.isAutocomplete()) {
-            if (interaction.channelId !== BOT_CHANNEL_ID) {
-                await interaction.respond([]);
-                return;
-            }
-
             const command = client.commands.get(interaction.commandName) as
                 | {
                     autocomplete?: (
@@ -26,7 +21,16 @@ export default {
                 | undefined;
 
             if (command?.autocomplete) {
-                await command.autocomplete(interaction);
+                try {
+                    await command.autocomplete(interaction);
+                } catch (error) {
+                    console.error(
+                        `Erro no autocomplete de ${interaction.commandName}:`,
+                        error
+                    );
+
+                    await interaction.respond([]).catch(() => {});
+                }
             }
 
             return;
@@ -85,7 +89,7 @@ export default {
             console.error(`Command error: ${interaction.commandName}`, error);
 
             const response = {
-                content: 'Ocorreu um erro ao executar este comando.',
+                content: '❌ Ocorreu um erro ao executar este comando.',
                 ephemeral: true
             };
 
