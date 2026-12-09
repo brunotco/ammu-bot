@@ -16,40 +16,12 @@ import {
 
 import { hasAllowedRole } from '../utils/permissions/common.js';
 
-import fs from 'node:fs';
-import path from 'node:path';
-
-interface Venda {
-    id: string;
-    funcionarioId: string;
-    funcionarioNome: string;
-    tipo: 'sujo' | 'limpo';
-    valor: number;
-    clienteId: string;
-    clienteNome: string;
-    data: string;
-}
-
-const dataDirectory = path.join(process.cwd(), 'data');
-const dataFile = path.join(dataDirectory, 'vendas.json');
-
-function carregarVendas(): Venda[] {
-    if (!fs.existsSync(dataFile)) {
-        return [];
-    }
-
-    return JSON.parse(fs.readFileSync(dataFile, 'utf8')) as Venda[];
-}
-
-function guardarVendas(vendas: Venda[]): void {
-    fs.mkdirSync(dataDirectory, { recursive: true });
-
-    fs.writeFileSync(
-        dataFile,
-        JSON.stringify(vendas, null, 2),
-        'utf8'
-    );
-}
+import {
+    Venda,
+    carregarVendas,
+    guardarVendas,
+    getWeekId
+} from '../utils/vendas-store.js';
 
 const command = {
     data: new SlashCommandBuilder()
@@ -156,6 +128,8 @@ const command = {
                 return;
             }
 
+            const dataVenda = new Date();
+
             const venda: Venda = {
                 id: `${Date.now()}-${interaction.user.id}`,
                 funcionarioId: interaction.user.id,
@@ -164,7 +138,13 @@ const command = {
                 valor,
                 clienteId: cliente.id,
                 clienteNome: cliente.name,
-                data: new Date().toISOString()
+                data: dataVenda.toISOString(),
+
+                // Semana de segunda-feira a domingo
+                semanaId: getWeekId(dataVenda),
+
+                // Todas as vendas começam pendentes
+                estadoPagamento: 'pendente'
             };
 
             const vendas = carregarVendas();
@@ -195,9 +175,19 @@ const command = {
                         name: 'Cliente',
                         value: `<@&${cliente.id}>`,
                         inline: true
+                    },
+                    {
+                        name: 'Semana',
+                        value: venda.semanaId,
+                        inline: true
+                    },
+                    {
+                        name: 'Pagamento',
+                        value: '⏳ Pendente',
+                        inline: true
                     }
                 )
-                .setTimestamp();
+                .setTimestamp(dataVenda);
 
             await channel.send({ embeds: [embed] });
 
@@ -205,7 +195,9 @@ const command = {
                 `✅ Venda ${tipo} de ${valor.toLocaleString('de-DE', {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0
-                }) + ' €'} registada com sucesso!`
+                }) + ' €'} registada com sucesso!\n` +
+                `📅 Semana: ${venda.semanaId}\n` +
+                '⏳ Estado: Pendente'
             );
 
         } catch (error) {
