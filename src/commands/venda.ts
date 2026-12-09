@@ -171,10 +171,10 @@ const command = {
                     },
                     {
                         name: 'Valor',
-                        value: valor.toLocaleString('pt-PT', {
-                            style: 'currency',
-                            currency: 'EUR'
-                        }),
+                        value: valor.toLocaleString('de-DE', {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 0
+                        }) + ' €',
                         inline: true
                     },
                     {
@@ -188,10 +188,10 @@ const command = {
             await channel.send({ embeds: [embed] });
 
             await interaction.editReply(
-                `✅ Venda ${tipo} de ${valor.toLocaleString('pt-PT', {
-                    style: 'currency',
-                    currency: 'EUR'
-                })} registada com sucesso!`
+                `✅ Venda ${tipo} de ${valor.toLocaleString('de-DE', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0
+                }) + ' €'} registada com sucesso!`
             );
 
         } catch (error) {
