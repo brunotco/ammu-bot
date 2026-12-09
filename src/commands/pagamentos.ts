@@ -7,7 +7,8 @@ import {
     EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
-    ButtonStyle
+    ButtonStyle,
+    ChannelType
 } from 'discord.js';
 
 import {
@@ -16,6 +17,8 @@ import {
 } from '../utils/permissions/vendas.js';
 
 import { hasAllowedRole } from '../utils/permissions/common.js';
+
+import { VENDEDORES_CANAIS } from '../utils/permissions/vendedores.js';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,11 +100,7 @@ const command = {
             return;
         }
 
-        const subcommand = interaction.options.getSubcommand();
-
-        const cargosPermitidos = subcommand === 'pagar'
-            ? VENDA_ROLE_IDS
-            : VENDA_ROLE_IDS;
+        const cargosPermitidos = VENDA_ROLE_IDS;
 
         const membros = await interaction.guild.members.fetch();
 
@@ -130,7 +129,7 @@ const command = {
         if (subcommand === 'vendedor') {
             if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
                 await interaction.reply({
-                    content: '? Não tens autorização para consultar pagamentos.',
+                    content: '❌ Não tens autorização para consultar pagamentos.',
                     ephemeral: true
                 });
                 return;
@@ -140,7 +139,7 @@ const command = {
         if (subcommand === 'pagar') {
             if (!hasAllowedRole(interaction, VENDAS_PROCESSAR_ROLE_IDS)) {
                 await interaction.reply({
-                    content: '? Não tens autorização para processar pagamentos.',
+                    content: '❌ Não tens autorização para processar pagamentos.',
                     ephemeral: true
                 });
                 return;
@@ -153,7 +152,7 @@ const command = {
 
         if (!VENDA_ROLE_IDS.some(roleId => membro.roles.cache.has(roleId))) {
             await interaction.reply({
-                content: '? Este utilizador não é um vendedor autorizado.',
+                content: '❌ Este utilizador não é um vendedor autorizado.',
                 ephemeral: true
             });
             return;
@@ -167,7 +166,7 @@ const command = {
 
         if (vendasVendedor.length === 0) {
             await interaction.reply({
-                content: `?? **${membro.displayName}** não tem vendas pendentes.`,
+                content: `ℹ️ **${membro.displayName}** não tem vendas pendentes.`,
                 ephemeral: true
             });
             return;
@@ -184,11 +183,11 @@ const command = {
         const totalComissao = comissaoSujo + comissaoLimpo;
 
         const embed = new EmbedBuilder()
-            .setTitle('?? Pagamentos — ' + membro.displayName)
+            .setTitle('💰 Pagamentos — ' + membro.displayName)
             .setDescription(`Vendas pendentes de <@${vendedorId}>`)
             .addFields(
                 {
-                    name: '?? Vendas Sujas',
+                    name: '💶 Vendas Sujas',
                     value:
                         `Quantidade: **${vendasSujas.length}**\n` +
                         `Total vendido: **${formatarEuro(totalSujo)}**\n` +
@@ -196,7 +195,7 @@ const command = {
                     inline: false
                 },
                 {
-                    name: '?? Vendas Limpas',
+                    name: '💵 Vendas Limpas',
                     value:
                         `Quantidade: **${vendasLimpas.length}**\n` +
                         `Total vendido: **${formatarEuro(totalLimpo)}**\n` +
@@ -204,7 +203,7 @@ const command = {
                     inline: false
                 },
                 {
-                    name: '?? Resumo',
+                    name: '📈 Resumo',
                     value:
                         `Total de vendas: **${vendasVendedor.length}**\n` +
                         `Total vendido: **${formatarEuro(totalSujo + totalLimpo)}**\n` +
@@ -241,7 +240,7 @@ const command = {
         );
 
         await interaction.reply({
-            content: `?? **Confirma o pagamento a ${membro.displayName}?**\nAs vendas apresentadas serão removidas dos pagamentos pendentes depois da confirmação.`,
+            content: `ℹ️ **Confirma o pagamento a ${membro.displayName}?**\nAs vendas apresentadas serão removidas dos pagamentos pendentes depois da confirmação.`,
             embeds: [embed],
             components: [botoes],
             ephemeral: true
@@ -255,7 +254,7 @@ const command = {
 
         if (!pagamento) {
             await interaction.update({
-                content: '? Esta confirmação expirou ou já foi utilizada. Executa novamente o comando.',
+                content: 'ℹ️ Esta confirmação expirou ou já foi utilizada. Executa novamente o comando.',
                 embeds: [],
                 components: []
             });
@@ -266,7 +265,7 @@ const command = {
             pagamentosPendentes.delete(token);
 
             await interaction.update({
-                content: '? Pagamento cancelado. Nenhuma venda foi removida.',
+                content: 'ℹ️ Pagamento cancelado. Nenhuma venda foi removida.',
                 embeds: [],
                 components: []
             });
@@ -277,7 +276,7 @@ const command = {
 
         if (!interaction.guild) {
             await interaction.update({
-                content: '? Não foi possível identificar o servidor.',
+                content: '❌ Não foi possível identificar o servidor.',
                 embeds: [],
                 components: []
             });
@@ -290,7 +289,7 @@ const command = {
             membro.roles.cache.has(roleId)
         )) {
             await interaction.reply({
-                content: '? Não tens autorização para confirmar pagamentos.',
+                content: '❌ Não tens autorização para confirmar pagamentos.',
                 ephemeral: true
             });
             return;
@@ -309,13 +308,14 @@ const command = {
             pagamentosPendentes.delete(token);
 
             await interaction.update({
-                content: '?? Estas vendas já não estão pendentes.',
+                content: 'ℹ️ Estas vendas já não estão pendentes.',
                 embeds: [],
                 components: []
             });
             return;
         }
 
+        
         const totalSujo = vendasPagas
             .filter(v => v.tipo === 'sujo')
             .reduce((soma, v) => soma + v.valor, 0);
@@ -324,8 +324,70 @@ const command = {
             .filter(v => v.tipo === 'limpo')
             .reduce((soma, v) => soma + v.valor, 0);
 
-        const comissao = calcularComissao(totalSujo) +
-            calcularComissao(totalLimpo);
+        const comissaoSujo = calcularComissao(totalSujo);
+        const comissaoLimpo = calcularComissao(totalLimpo);
+        const comissao = comissaoSujo + comissaoLimpo;
+
+        // Procurar o canal associado ao vendedor
+        const canalId = VENDEDORES_CANAIS[pagamento.vendedorId];
+
+        if (!canalId) {
+            await interaction.reply({
+                content: 'ℹ️ Este vendedor não tem um canal de pagamentos configurado.',
+                ephemeral: true
+            });
+            return;
+        }
+
+        const canal = await interaction.guild.channels.fetch(canalId);
+
+        if (!canal || canal.type !== ChannelType.GuildText) {
+            await interaction.reply({
+                content: 'ℹ️ Não foi possível encontrar o canal de pagamentos deste vendedor.',
+                ephemeral: true
+            });
+            return;
+        }
+
+        // Criar resumo do pagamento
+        const resumo = new EmbedBuilder()
+            .setTitle('💰 Pagamento Processado')
+            .setDescription(`Pagamento de <@${pagamento.vendedorId}>`)
+            .addFields(
+                {
+                    name: '💶 Vendas Sujas',
+                    value:
+                        `Quantidade: **${vendasPagas.filter(v => v.tipo === 'sujo').length}**\n` +
+                        `Total vendido: **${formatarEuro(totalSujo)}**\n` +
+                        `Comissão (15%): **${formatarEuro(comissaoSujo)}**`,
+                    inline: false
+                },
+                {
+                    name: '💵 Vendas Limpas',
+                    value:
+                        `Quantidade: **${vendasPagas.filter(v => v.tipo === 'limpo').length}**\n` +
+                        `Total vendido: **${formatarEuro(totalLimpo)}**\n` +
+                        `Comissão (15%): **${formatarEuro(comissaoLimpo)}**`,
+                    inline: false
+                },
+                {
+                    name: '📈 Resumo',
+                    value:
+                        `Total de vendas: **${vendasPagas.length}**\n` +
+                        `Total vendido: **${formatarEuro(totalSujo + totalLimpo)}**\n` +
+                        `**Total pago: ${formatarEuro(comissao)}**`,
+                    inline: false
+                },
+                {
+                    name: 'Responsável pelo pagamento',
+                    value: `<@${interaction.user.id}>`,
+                    inline: true
+                }
+            )
+            .setTimestamp();
+
+        // Publicar o resumo no canal do vendedor
+        await canal.send({ embeds: [resumo] });
 
         const restantes = vendas.filter(venda =>
             !(
@@ -339,13 +401,14 @@ const command = {
 
         await interaction.update({
             content:
-                `? **Pagamento processado com sucesso!**\n` +
+                `✅ **Pagamento processado com sucesso!**\n` +
                 `Vendas processadas: **${vendasPagas.length}**\n` +
                 `Comissão paga: **${formatarEuro(comissao)}**\n` +
-                `As vendas processadas foram removidas dos registos pendentes.`,
+                `Resumo publicado no canal do vendedor.`,
             embeds: [],
             components: []
         });
+
     }
 };
 
