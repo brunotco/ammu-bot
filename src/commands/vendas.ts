@@ -374,7 +374,7 @@ const command = {
 
             const embed = criarResumoPagamento(vendasVendedor)
                 .setTitle(`💰 Vendas — ${membro.displayName}`)
-                .setDescription('Resumo da semana atual:');
+                .setDescription(`📅 ${formatWeek(semanaAtual)}`);
 
             await interaction.reply({
                 embeds: [embed],
