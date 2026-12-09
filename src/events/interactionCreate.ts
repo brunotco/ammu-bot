@@ -6,7 +6,7 @@ import {
     ChatInputCommandInteraction
 } from 'discord.js';
 
-import { BOT_CHANNEL_ID } from '../utils/permissions.js';
+import { BOT_CHANNEL_ID } from '../utils/permissions/common.js';
 
 export default {
     async execute(interaction: Interaction, client: Client): Promise<void> {

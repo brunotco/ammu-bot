@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { RIFA_ROLE_IDS, hasAllowedRole } from '../utils/permissions.js';
+import { RIFA_ROLE_IDS } from '../utils/permissions/rifas.js';
+import { hasAllowedRole } from '../utils/permissions/common.js';
 import fs from 'node:fs';
 import path from 'node:path';
 

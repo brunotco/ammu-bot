@@ -10,11 +10,13 @@ import type {
 } from 'discord.js';
 
 import {
-    RIFA_ROLE_IDS,
     VENDAS_CHANNEL_ID,
-    VENDA_EXCLUDED_ROLE_IDS,
-    hasAllowedRole
-} from '../utils/permissions.js';
+    VENDA_ROLE_IDS,
+    VENDA_EXCLUDED_ROLE_IDS
+} from '../utils/permissions/vendas.js';
+
+import { hasAllowedRole } from '../utils/permissions/common.js';
+
 
 const command = {
     data: new SlashCommandBuilder()
