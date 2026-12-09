@@ -140,7 +140,7 @@ const command = {
 
         .addSubcommand(sub =>
             sub
-                .setName('vendedor')
+                .setName('atual')
                 .setDescription('Consultar vendas pendentes da semana atual')
                 .addStringOption(option =>
                     option
@@ -334,7 +334,7 @@ const command = {
             return;
         }
 
-        if (subcommand === 'vendedor' &&
+        if (subcommand === 'atual' &&
             !hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
             await interaction.reply({
                 content: '❌ Não tens autorização para consultar pagamentos.',
@@ -370,7 +370,7 @@ const command = {
         const vendas = carregarVendas();
 
         // Consulta apenas a semana atual.
-        if (subcommand === 'vendedor') {
+        if (subcommand === 'atual') {
             const vendasVendedor = vendas.filter(venda =>
                 venda.funcionarioId === vendedorId &&
                 venda.semanaId === semanaAtual &&
