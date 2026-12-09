@@ -89,7 +89,6 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
 
     const embed = new EmbedBuilder()
         .setTitle('💰 Resumo das vendas')
-        .setDescription(`📅 **${formatWeek(getWeekId())}**`)
         .addFields(
             {
                 name: '💷 Sujo',
@@ -107,6 +106,42 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
                 inline: false
             }
         );
+
+    return embed.setTimestamp();
+}
+
+function criarResumoPagamentoPorSemana(vendas: Venda[]): EmbedBuilder {
+    const semanas = agruparPorSemana(vendas);
+
+    const embed = new EmbedBuilder()
+        .setTitle('💰 Resumo das vendas');
+
+    for (const [semanaId, vendasSemana] of semanas) {
+        const totalSujo = vendasSemana
+            .filter(v => v.tipo === 'sujo')
+            .reduce((soma, v) => soma + v.valor, 0);
+
+        const totalLimpo = vendasSemana
+            .filter(v => v.tipo === 'limpo')
+            .reduce((soma, v) => soma + v.valor, 0);
+
+        const comissao = calcularTotalComissao(vendasSemana);
+
+        embed.addFields({
+            name: `📅 ${formatWeek(semanaId)}`,
+            value:
+                `💷 Sujo: **${formatarEuro(totalSujo)}**\n` +
+                `💵 Limpo: **${formatarEuro(totalLimpo)}**\n` +
+                `💼 Comissão: **${formatarEuro(comissao)}**`,
+            inline: false
+        });
+    }
+
+    embed.addFields({
+        name: '💼 Comissão total',
+        value: `**${formatarEuro(calcularTotalComissao(vendas))}**`,
+        inline: false
+    });
 
     return embed.setTimestamp();
 }
@@ -408,7 +443,7 @@ const command = {
             vendaIds: vendasVendedor.map(v => v.id)
         });
 
-        const embed = criarResumoPagamento(vendasVendedor)
+        const embed = criarResumoPagamentoPorSemana(vendasVendedor)
             .setTitle(`💰 Pagamento — ${membro.displayName}`)
             .setDescription(
                 `Resumo de todas as semanas anteriores com valores pendentes.\n` +
@@ -528,7 +563,7 @@ const command = {
             return;
         }
 
-        const resumo = criarResumoPagamento(vendasPagas)
+        const resumo = criarResumoPagamentoPorSemana(vendasPagas)
             .setTitle('💰 Pagamento Processado')
             .setDescription(
                 `Pagamento de <@${pagamento.vendedorId}>\n` +
