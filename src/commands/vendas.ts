@@ -89,6 +89,7 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
 
     const embed = new EmbedBuilder()
         .setTitle('💰 Resumo das vendas')
+        .setDescription(`📅 **${formatWeek(getWeekId())}**`)
         .addFields(
             {
                 name: '💷 Vendas Sujas',
