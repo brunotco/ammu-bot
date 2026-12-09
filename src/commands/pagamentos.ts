@@ -192,11 +192,12 @@ const command = {
 
         const semanaAtual = getWeekId();
 
-        if (semanaId >= semanaAtual) {
+        // Apenas bloquear o processamento de pagamentos da semana atual ou futura
+        if (subcommand === 'pagar' && semanaId >= semanaAtual) {
             await interaction.reply({
                 content:
-                    '❌ Não é possível processar pagamentos da semana atual. ' +
-                    'A semana só poderá ser paga depois de terminar domingo, ' +
+                    '❌ Não podes processar pagamentos desta semana.\n' +
+                    'Só podes pagar uma semana depois de terminar o domingo, ' +
                     'a partir de segunda-feira às 00:00 (hora de Lisboa).',
                 ephemeral: true
             });

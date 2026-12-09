@@ -175,16 +175,6 @@ const command = {
                         name: 'Cliente',
                         value: `<@&${cliente.id}>`,
                         inline: true
-                    },
-                    {
-                        name: 'Semana',
-                        value: venda.semanaId,
-                        inline: true
-                    },
-                    {
-                        name: 'Pagamento',
-                        value: '⏳ Pendente',
-                        inline: true
                     }
                 )
                 .setTimestamp(dataVenda);
@@ -192,7 +182,7 @@ const command = {
             await channel.send({ embeds: [embed] });
 
             await interaction.editReply(
-                `✅ Venda ${tipo} de ${valor.toLocaleString('de-DE', {
+                `✅ Venda a ${tipo} de ${valor.toLocaleString('de-DE', {
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0
                 }) + ' €'} registada com sucesso!`
