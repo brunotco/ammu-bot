@@ -10,7 +10,7 @@ export default {
         console.log(`Servers: ${client.guilds.cache.size}`);
         console.log('---------------------------');
 
-        client.user?.setActivity('🐕‍🦺 Secretário Vinewood', {
+        client.user?.setActivity('🐕‍🦺 Servo a postos', {
             type: ActivityType.Watching
         });
     }
