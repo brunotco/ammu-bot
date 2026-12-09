@@ -24,7 +24,8 @@ import {
     carregarVendas,
     guardarVendas,
     getWeekId,
-    formatWeek
+    formatWeek,
+    Venda
 } from '../utils/vendas-store.js';
 
 const pagamentosPendentes = new Map<
@@ -32,7 +33,6 @@ const pagamentosPendentes = new Map<
     {
         vendedorId: string;
         vendaIds: string[];
-        semanaId: string;
     }
 >();
 
@@ -47,6 +47,84 @@ function calcularComissao(valor: number): number {
     return Math.round(valor * 0.15 * 100) / 100;
 }
 
+function calcularTotalComissao(vendas: Venda[]): number {
+    const sujo = vendas
+        .filter(v => v.tipo === 'sujo')
+        .reduce((soma, v) => soma + v.valor, 0);
+
+    const limpo = vendas
+        .filter(v => v.tipo === 'limpo')
+        .reduce((soma, v) => soma + v.valor, 0);
+
+    return calcularComissao(sujo) + calcularComissao(limpo);
+}
+
+function agruparPorSemana(vendas: Venda[]): Map<string, Venda[]> {
+    const semanas = new Map<string, Venda[]>();
+
+    for (const venda of vendas) {
+        const lista = semanas.get(venda.semanaId) ?? [];
+        lista.push(venda);
+        semanas.set(venda.semanaId, lista);
+    }
+
+    return new Map(
+        [...semanas.entries()].sort((a, b) =>
+            b[0].localeCompare(a[0])
+        )
+    );
+}
+
+function criarResumoPorSemana(vendas: Venda[]): string {
+    const semanas = agruparPorSemana(vendas);
+    const linhas: string[] = [];
+
+    for (const [semanaId, vendasSemana] of semanas) {
+        linhas.push(
+            `**${formatWeek(semanaId)}**`,
+            `Comissão pendente: **${formatarEuro(calcularTotalComissao(vendasSemana))}**`,
+            ''
+        );
+    }
+
+    return linhas.join('\n');
+}
+
+function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
+    const semanas = agruparPorSemana(vendas);
+    const embed = new EmbedBuilder()
+        .setTitle('💰 Resumo do pagamento');
+
+    for (const [semanaId, vendasSemana] of semanas) {
+        const totalSujo = vendasSemana
+            .filter(v => v.tipo === 'sujo')
+            .reduce((soma, v) => soma + v.valor, 0);
+
+        const totalLimpo = vendasSemana
+            .filter(v => v.tipo === 'limpo')
+            .reduce((soma, v) => soma + v.valor, 0);
+
+        const comissao = calcularTotalComissao(vendasSemana);
+
+        embed.addFields({
+            name: `📅 Semana ${formatWeek(semanaId)}`,
+            value:
+                `Vendas a Sujo: **${formatarEuro(totalSujo)}**\n` +
+                `Vendas a Limpo: **${formatarEuro(totalLimpo)}**\n` +
+                `Comissão da semana: **${formatarEuro(comissao)}**`,
+            inline: false
+        });
+    }
+
+    embed.addFields({
+        name: '💶 TOTAL A PAGAR',
+        value: `**${formatarEuro(calcularTotalComissao(vendas))}**`,
+        inline: false
+    });
+
+    return embed.setTimestamp();
+}
+
 const command = {
     data: new SlashCommandBuilder()
         .setName('pagamentos')
@@ -54,20 +132,19 @@ const command = {
 
         .addSubcommand(sub =>
             sub
+                .setName('historico')
+                .setDescription('Consultar o histórico e todos os pagamentos pendentes')
+        )
+
+        .addSubcommand(sub =>
+            sub
                 .setName('vendedor')
-                .setDescription('Consultar vendas pendentes de um funcionário')
+                .setDescription('Consultar vendas pendentes da semana atual')
                 .addStringOption(option =>
                     option
                         .setName('utilizador')
                         .setDescription('Escolhe o funcionário')
                         .setRequired(true)
-                        .setAutocomplete(true)
-                )
-                .addStringOption(option =>
-                    option
-                        .setName('semana')
-                        .setDescription('Escolhe a semana a consultar (por defeito, a atual)')
-                        .setRequired(false)
                         .setAutocomplete(true)
                 )
         )
@@ -75,19 +152,12 @@ const command = {
         .addSubcommand(sub =>
             sub
                 .setName('pagar')
-                .setDescription('Processar o pagamento de um funcionário')
+                .setDescription('Pagar todas as semanas anteriores de um vendedor')
                 .addStringOption(option =>
                     option
                         .setName('utilizador')
                         .setDescription('Escolhe o funcionário')
                         .setRequired(true)
-                        .setAutocomplete(true)
-                )
-                .addStringOption(option =>
-                    option
-                        .setName('semana')
-                        .setDescription('Escolhe a semana a pagar (por defeito, a atual)')
-                        .setRequired(false)
                         .setAutocomplete(true)
                 )
         ),
@@ -100,57 +170,32 @@ const command = {
             }
 
             const foco = interaction.options.getFocused(true);
-            const pesquisa = String(foco.value).toLowerCase();
 
-            // Autocomplete das semanas
-            if (foco.name === 'semana') {
-                const vendas = carregarVendas();
-
-                const semanas = new Set(
-                    vendas.map(venda => venda.semanaId)
-                );
-
-                // Incluir sempre a semana atual
-                semanas.add(getWeekId());
-
-                const escolhas = Array.from(semanas)
-                    .sort((a, b) => b.localeCompare(a))
-                    .filter(semana =>
-                        semana.includes(pesquisa) ||
-                        formatWeek(semana).toLowerCase().includes(pesquisa)
-                    )
-                    .map(semana => ({
-                        name: formatWeek(semana),
-                        value: semana
-                    }))
-                    .slice(0, 25);
-
-                await interaction.respond(escolhas);
+            if (foco.name !== 'utilizador') {
+                await interaction.respond([]);
                 return;
             }
 
-            // Autocomplete dos vendedores
-            if (foco.name === 'utilizador') {
-                const membros = await interaction.guild.members.fetch();
+            const pesquisa = String(foco.value).toLowerCase();
+            const membros = await interaction.guild.members.fetch();
 
-                const escolhas = membros
-                    .filter(member =>
-                        VENDA_ROLE_IDS.some(roleId =>
-                            member.roles.cache.has(roleId)
-                        ) &&
-                        (
-                            member.displayName.toLowerCase().includes(pesquisa) ||
-                            member.user.username.toLowerCase().includes(pesquisa)
-                        )
+            const escolhas = membros
+                .filter(member =>
+                    VENDA_ROLE_IDS.some(roleId =>
+                        member.roles.cache.has(roleId)
+                    ) &&
+                    (
+                        member.displayName.toLowerCase().includes(pesquisa) ||
+                        member.user.username.toLowerCase().includes(pesquisa)
                     )
-                    .map(member => ({
-                        name: member.displayName.substring(0, 100),
-                        value: member.id
-                    }))
-                    .slice(0, 25);
+                )
+                .map(member => ({
+                    name: member.displayName.substring(0, 100),
+                    value: member.id
+                }))
+                .slice(0, 25);
 
-                await interaction.respond(escolhas);
-            }
+            await interaction.respond(escolhas);
 
         } catch (error) {
             console.error('Erro no autocomplete de pagamentos:', error);
@@ -164,7 +209,16 @@ const command = {
     async execute(interaction: ChatInputCommandInteraction) {
         const subcommand = interaction.options.getSubcommand();
 
-        if (subcommand === 'vendedor') {
+        if (!interaction.guild) {
+            await interaction.reply({
+                content: '❌ Este comando só pode ser utilizado num servidor.',
+                ephemeral: true
+            });
+            return;
+        }
+
+        // Histórico geral
+        if (subcommand === 'historico') {
             if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
                 await interaction.reply({
                     content: '❌ Não tens autorização para consultar pagamentos.',
@@ -172,39 +226,126 @@ const command = {
                 });
                 return;
             }
-        }
 
-        if (subcommand === 'pagar') {
-            if (!hasAllowedRole(interaction, VENDAS_PROCESSAR_ROLE_IDS)) {
+            const vendas = carregarVendas();
+            const semanas = agruparPorSemana(vendas);
+            const pendentes = vendas.filter(v =>
+                v.estadoPagamento === 'pendente'
+            );
+
+            if (vendas.length === 0) {
                 await interaction.reply({
-                    content: '❌ Não tens autorização para processar pagamentos.',
+                    content: 'ℹ️ Ainda não existem vendas registadas.',
                     ephemeral: true
                 });
                 return;
             }
+
+            const embeds: EmbedBuilder[] = [];
+
+            const historico = new EmbedBuilder()
+                .setTitle('📚 Histórico de pagamentos')
+                .setDescription(
+                    'Estado dos pagamentos por semana.\n' +
+                    'Uma semana só fica paga quando todas as suas vendas estiverem pagas.'
+                );
+
+            let contador = 0;
+
+            for (const [semanaId, vendasSemana] of semanas) {
+                const pendentesSemana = vendasSemana.filter(v =>
+                    v.estadoPagamento === 'pendente'
+                );
+
+                const totalPendente = calcularTotalComissao(pendentesSemana);
+
+                historico.addFields({
+                    name: `📅 ${formatWeek(semanaId)}`,
+                    value: pendentesSemana.length > 0
+                        ? `🟡 **Pendente**\n` +
+                          `Vendas por pagar: **${pendentesSemana.length}**\n` +
+                          `Valor pendente: **${formatarEuro(totalPendente)}**`
+                        : `🟢 **Pago**`,
+                    inline: false
+                });
+
+                contador++;
+
+                // O Discord permite no máximo 25 campos por embed.
+                if (contador === 25) {
+                    embeds.push(historico);
+                    contador = 0;
+                    break;
+                }
+            }
+
+            if (contador > 0) {
+                embeds.push(historico);
+            }
+
+            // Resumo global, separado por vendedor.
+            const porVendedor = new Map<string, Venda[]>();
+
+            for (const venda of pendentes) {
+                const lista = porVendedor.get(venda.funcionarioId) ?? [];
+                lista.push(venda);
+                porVendedor.set(venda.funcionarioId, lista);
+            }
+
+            const resumo = new EmbedBuilder()
+                .setTitle('💰 Resumo geral dos valores pendentes')
+                .setDescription(
+                    `Vendas pendentes: **${pendentes.length}**\n` +
+                    `Vendedores com valores pendentes: **${porVendedor.size}**\n` +
+                    `**Total por pagar: ${formatarEuro(calcularTotalComissao(pendentes))}**`
+                );
+
+            for (const [vendedorId, vendasVendedor] of porVendedor) {
+                resumo.addFields({
+                    name: `👤 <@${vendedorId}>`,
+                    value:
+                        `Semanas pendentes: **${agruparPorSemana(vendasVendedor).size}**\n` +
+                        `Total a pagar: **${formatarEuro(calcularTotalComissao(vendasVendedor))}**`,
+                    inline: true
+                });
+
+                if (resumo.data.fields && resumo.data.fields.length >= 24) {
+                    break;
+                }
+            }
+
+            embeds.push(resumo.setTimestamp());
+
+            // Enviar os embeds em grupos de, no máximo, 10.
+            await interaction.reply({
+                embeds: embeds.slice(0, 10),
+                ephemeral: true
+            });
+
+            return;
         }
 
-        const vendedorId = interaction.options.getString('utilizador', true);
-
-        // Se não for escolhida uma semana, utiliza a semana atual
-        const semanaId =
-            interaction.options.getString('semana') ?? getWeekId();
-
-        const semanaAtual = getWeekId();
-
-        // Apenas bloquear o processamento de pagamentos da semana atual ou futura
-        if (subcommand === 'pagar' && semanaId >= semanaAtual) {
+        if (subcommand === 'vendedor' &&
+            !hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
             await interaction.reply({
-                content:
-                    '❌ Não podes processar pagamentos desta semana.\n' +
-                    'Só podes pagar uma semana depois de terminar o domingo, ' +
-                    'a partir de segunda-feira às 00:00 (hora de Lisboa).',
+                content: '❌ Não tens autorização para consultar pagamentos.',
                 ephemeral: true
             });
             return;
         }
 
-        const membro = await interaction.guild!.members.fetch(vendedorId);
+        if (subcommand === 'pagar' &&
+            !hasAllowedRole(interaction, VENDAS_PROCESSAR_ROLE_IDS)) {
+            await interaction.reply({
+                content: '❌ Não tens autorização para processar pagamentos.',
+                ephemeral: true
+            });
+            return;
+        }
+
+        const vendedorId = interaction.options.getString('utilizador', true);
+
+        const membro = await interaction.guild.members.fetch(vendedorId);
 
         if (!VENDA_ROLE_IDS.some(roleId =>
             membro.roles.cache.has(roleId)
@@ -216,72 +357,53 @@ const command = {
             return;
         }
 
-        // Consultar apenas vendas pendentes do vendedor e da semana escolhida
+        const semanaAtual = getWeekId();
         const vendas = carregarVendas();
 
+        // Consulta apenas a semana atual.
+        if (subcommand === 'vendedor') {
+            const vendasVendedor = vendas.filter(venda =>
+                venda.funcionarioId === vendedorId &&
+                venda.semanaId === semanaAtual &&
+                venda.estadoPagamento === 'pendente'
+            );
+
+            if (vendasVendedor.length === 0) {
+                await interaction.reply({
+                    content:
+                        `ℹ️ **${membro.displayName}** não tem vendas pendentes nesta semana.`,
+                    ephemeral: true
+                });
+                return;
+            }
+
+            const embed = criarResumoPagamento(vendasVendedor)
+                .setTitle(`💰 Pagamentos — ${membro.displayName}`)
+                .setDescription(
+                    `Vendas pendentes da semana atual:\n` +
+                    `📅 **${formatWeek(semanaAtual)}**`
+                );
+
+            await interaction.reply({
+                embeds: [embed],
+                ephemeral: true
+            });
+
+            return;
+        }
+
+        // Pagar todas as semanas anteriores à semana atual.
         const vendasVendedor = vendas.filter(venda =>
             venda.funcionarioId === vendedorId &&
-            venda.semanaId === semanaId &&
+            venda.semanaId < semanaAtual &&
             venda.estadoPagamento === 'pendente'
         );
 
         if (vendasVendedor.length === 0) {
             await interaction.reply({
                 content:
-                    `ℹ️ **${membro.displayName}** não tem vendas pendentes na semana ` +
-                    `**${formatWeek(semanaId)}**.`,
-                ephemeral: true
-            });
-            return;
-        }
-
-        const vendasSujas = vendasVendedor.filter(v => v.tipo === 'sujo');
-        const vendasLimpas = vendasVendedor.filter(v => v.tipo === 'limpo');
-
-        const totalSujo = vendasSujas.reduce((soma, v) => soma + v.valor, 0);
-        const totalLimpo = vendasLimpas.reduce((soma, v) => soma + v.valor, 0);
-
-        const comissaoSujo = calcularComissao(totalSujo);
-        const comissaoLimpo = calcularComissao(totalLimpo);
-        const totalComissao = comissaoSujo + comissaoLimpo;
-
-        const embed = new EmbedBuilder()
-            .setTitle('💰 Pagamentos — ' + membro.displayName)
-            .setDescription(
-                `Vendas pendentes de <@${vendedorId}>\n` +
-                `📅 Semana: **${formatWeek(semanaId)}**`
-            )
-            .addFields(
-                {
-                    name: '💶 Vendas a Sujo',
-                    value:
-                        `Quantidade: **${vendasSujas.length}**\n` +
-                        `Total vendido: **${formatarEuro(totalSujo)}**\n` +
-                        `Comissão (15%): **${formatarEuro(comissaoSujo)}**`,
-                    inline: false
-                },
-                {
-                    name: '💵 Vendas a Limpo',
-                    value:
-                        `Quantidade: **${vendasLimpas.length}**\n` +
-                        `Total vendido: **${formatarEuro(totalLimpo)}**\n` +
-                        `Comissão (15%): **${formatarEuro(comissaoLimpo)}**`,
-                    inline: false
-                },
-                {
-                    name: '📈 Resumo',
-                    value:
-                        `Total de vendas: **${vendasVendedor.length}**\n` +
-                        `Total vendido: **${formatarEuro(totalSujo + totalLimpo)}**\n` +
-                        `**Total a pagar: ${formatarEuro(totalComissao)}**`,
-                    inline: false
-                }
-            )
-            .setTimestamp();
-
-        if (subcommand === 'vendedor') {
-            await interaction.reply({
-                embeds: [embed],
+                    `ℹ️ **${membro.displayName}** não tem pagamentos pendentes de semanas anteriores.\n` +
+                    `A semana atual (${formatWeek(semanaAtual)}) não pode ser processada.`,
                 ephemeral: true
             });
             return;
@@ -291,9 +413,16 @@ const command = {
 
         pagamentosPendentes.set(token, {
             vendedorId,
-            semanaId,
             vendaIds: vendasVendedor.map(v => v.id)
         });
+
+        const embed = criarResumoPagamento(vendasVendedor)
+            .setTitle(`💰 Pagamento — ${membro.displayName}`)
+            .setDescription(
+                `Resumo de todas as semanas anteriores com valores pendentes.\n` +
+                `Vendedor: <@${vendedorId}>\n` +
+                `A semana atual não está incluída.`
+            );
 
         const botoes = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder()
@@ -307,10 +436,7 @@ const command = {
         );
 
         await interaction.reply({
-            content:
-                `ℹ️ **Confirma o pagamento a ${membro.displayName}?**\n` +
-                `📅 Semana: **${formatWeek(semanaId)}**\n` +
-                'As vendas serão marcadas como pagas, mas permanecerão no histórico.',
+            content: `Confirma o pagamento de **${membro.displayName}**?`,
             embeds: [embed],
             components: [botoes],
             ephemeral: true
@@ -319,7 +445,6 @@ const command = {
 
     async button(interaction: ButtonInteraction) {
         const [acao, token] = interaction.customId.split(':');
-
         const pagamento = pagamentosPendentes.get(token);
 
         if (!pagamento) {
@@ -354,10 +479,12 @@ const command = {
             return;
         }
 
-        const membro = await interaction.guild.members.fetch(interaction.user.id);
+        const membroResponsavel = await interaction.guild.members.fetch(
+            interaction.user.id
+        );
 
         if (!VENDAS_PROCESSAR_ROLE_IDS.some(roleId =>
-            membro.roles.cache.has(roleId)
+            membroResponsavel.roles.cache.has(roleId)
         )) {
             await interaction.reply({
                 content: '❌ Não tens autorização para confirmar pagamentos.',
@@ -366,13 +493,14 @@ const command = {
             return;
         }
 
+        const semanaAtual = getWeekId();
         const vendas = carregarVendas();
         const idsParaPagar = new Set(pagamento.vendaIds);
 
-        // Confirmar que as vendas continuam pendentes
+        // Voltar a validar as vendas e excluir a semana atual e futuras.
         const vendasPagas = vendas.filter(venda =>
             venda.funcionarioId === pagamento.vendedorId &&
-            venda.semanaId === pagamento.semanaId &&
+            venda.semanaId < semanaAtual &&
             venda.estadoPagamento === 'pendente' &&
             idsParaPagar.has(venda.id)
         );
@@ -381,26 +509,13 @@ const command = {
             pagamentosPendentes.delete(token);
 
             await interaction.update({
-                content: 'ℹ️ Estas vendas já não estão pendentes.',
+                content: 'ℹ️ Estas vendas já não estão pendentes ou já não podem ser processadas.',
                 embeds: [],
                 components: []
             });
             return;
         }
 
-        const totalSujo = vendasPagas
-            .filter(v => v.tipo === 'sujo')
-            .reduce((soma, v) => soma + v.valor, 0);
-
-        const totalLimpo = vendasPagas
-            .filter(v => v.tipo === 'limpo')
-            .reduce((soma, v) => soma + v.valor, 0);
-
-        const comissaoSujo = calcularComissao(totalSujo);
-        const comissaoLimpo = calcularComissao(totalLimpo);
-        const comissao = comissaoSujo + comissaoLimpo;
-
-        // Procurar o canal associado ao vendedor
         const canalId = VENDEDORES_CANAIS[pagamento.vendedorId];
 
         if (!canalId) {
@@ -421,56 +536,28 @@ const command = {
             return;
         }
 
-        // Criar resumo do pagamento
-        const resumo = new EmbedBuilder()
+        const resumo = criarResumoPagamento(vendasPagas)
             .setTitle('💰 Pagamento Processado')
             .setDescription(
                 `Pagamento de <@${pagamento.vendedorId}>\n` +
-                `📅 Semana: **${formatWeek(pagamento.semanaId)}**`
+                `Semanas anteriores à atual.`
             )
-            .addFields(
-                {
-                    name: '💶 Vendas a Sujo',
-                    value:
-                        `Quantidade: **${vendasPagas.filter(v => v.tipo === 'sujo').length}**\n` +
-                        `Total vendido: **${formatarEuro(totalSujo)}**\n` +
-                        `Comissão (15%): **${formatarEuro(comissaoSujo)}**`,
-                    inline: false
-                },
-                {
-                    name: '💵 Vendas a Limpo',
-                    value:
-                        `Quantidade: **${vendasPagas.filter(v => v.tipo === 'limpo').length}**\n` +
-                        `Total vendido: **${formatarEuro(totalLimpo)}**\n` +
-                        `Comissão (15%): **${formatarEuro(comissaoLimpo)}**`,
-                    inline: false
-                },
-                {
-                    name: '📈 Resumo',
-                    value:
-                        `Total de vendas: **${vendasPagas.length}**\n` +
-                        `Total vendido: **${formatarEuro(totalSujo + totalLimpo)}**\n` +
-                        `**Total pago: ${formatarEuro(comissao)}**`,
-                    inline: false
-                },
-                {
-                    name: 'Responsável pelo pagamento',
-                    value: `<@${interaction.user.id}>`,
-                    inline: true
-                }
-            )
-            .setTimestamp();
+            .addFields({
+                name: 'Responsável pelo pagamento',
+                value: `<@${interaction.user.id}>`,
+                inline: false
+            });
 
-        // Publicar o resumo no canal do vendedor
+        // Publicar o resumo no canal do vendedor.
         await canal.send({ embeds: [resumo] });
 
-        // Marcar as vendas como pagas, sem apagar os registos
         const dataPagamento = new Date().toISOString();
 
+        // Marcar todas as vendas selecionadas como pagas, sem apagar registos.
         const vendasAtualizadas = vendas.map(venda => {
             if (
                 venda.funcionarioId === pagamento.vendedorId &&
-                venda.semanaId === pagamento.semanaId &&
+                venda.semanaId < semanaAtual &&
                 idsParaPagar.has(venda.id) &&
                 venda.estadoPagamento === 'pendente'
             ) {
@@ -490,9 +577,10 @@ const command = {
         await interaction.update({
             content:
                 `✅ **Pagamento processado com sucesso!**\n` +
-                `Semana: **${formatWeek(pagamento.semanaId)}**\n` +
+                `Vendedor: <@${pagamento.vendedorId}>\n` +
+                `Semanas processadas: **${agruparPorSemana(vendasPagas).size}**\n` +
                 `Vendas processadas: **${vendasPagas.length}**\n` +
-                `Comissão paga: **${formatarEuro(comissao)}**\n` +
+                `**Total pago: ${formatarEuro(calcularTotalComissao(vendasPagas))}**\n` +
                 'As vendas continuam guardadas no histórico.',
             embeds: [],
             components: []
