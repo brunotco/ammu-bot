@@ -125,6 +125,8 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
     return embed.setTimestamp();
 }
 
+let membrosCarregados = false;
+
 const command = {
     data: new SlashCommandBuilder()
         .setName('pagamentos')
@@ -161,7 +163,7 @@ const command = {
                         .setAutocomplete(true)
                 )
         ),
-
+    
     async autocomplete(interaction: AutocompleteInteraction) {
         try {
             if (!interaction.guild) {
@@ -176,11 +178,18 @@ const command = {
                 return;
             }
 
-            const pesquisa = String(foco.value).toLowerCase();
-            const membros = await interaction.guild.members.fetch();
+            // Carregar os membros apenas uma vez
+            if (!membrosCarregados) {
+                await interaction.guild.members.fetch();
+                membrosCarregados = true;
+            }
 
-            const escolhas = membros
+            const pesquisa = String(foco.value).toLowerCase();
+
+            // Consultar os membros já carregados em memória
+            const escolhas = interaction.guild.members.cache
                 .filter(member =>
+                    !member.user.bot &&
                     VENDA_ROLE_IDS.some(roleId =>
                         member.roles.cache.has(roleId)
                     ) &&
