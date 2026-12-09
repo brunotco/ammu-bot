@@ -1,9 +1,8 @@
-
 import {
     Client,
     Interaction,
     AutocompleteInteraction,
-    ChatInputCommandInteraction
+    ButtonInteraction
 } from 'discord.js';
 
 import { BOT_CHANNEL_ID } from '../utils/permissions/common.js';
@@ -28,6 +27,39 @@ export default {
 
             if (command?.autocomplete) {
                 await command.autocomplete(interaction);
+            }
+
+            return;
+        }
+
+        // Tratar botões do comando pagamentos
+        if (interaction.isButton()) {
+            const command = client.commands.get('pagamentos') as
+                | {
+                    button?: (
+                        interaction: ButtonInteraction
+                    ) => Promise<void>;
+                }
+                | undefined;
+
+            if (command?.button) {
+                try {
+                    await command.button(interaction);
+                } catch (error) {
+                    console.error('Erro ao processar botão:', error);
+
+                    if (interaction.replied || interaction.deferred) {
+                        await interaction.followUp({
+                            content: '❌ Ocorreu um erro ao processar esta ação.',
+                            ephemeral: true
+                        });
+                    } else {
+                        await interaction.reply({
+                            content: '❌ Ocorreu um erro ao processar esta ação.',
+                            ephemeral: true
+                        });
+                    }
+                }
             }
 
             return;
