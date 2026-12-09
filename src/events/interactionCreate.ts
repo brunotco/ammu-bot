@@ -1,11 +1,41 @@
-import { Client, Interaction } from 'discord.js';
+
+import {
+    Client,
+    Interaction,
+    AutocompleteInteraction,
+    ChatInputCommandInteraction
+} from 'discord.js';
+
 import { BOT_CHANNEL_ID } from '../utils/permissions.js';
 
 export default {
     async execute(interaction: Interaction, client: Client): Promise<void> {
+
+        // Tratar autocomplete
+        if (interaction.isAutocomplete()) {
+            if (interaction.channelId !== BOT_CHANNEL_ID) {
+                await interaction.respond([]);
+                return;
+            }
+
+            const command = client.commands.get(interaction.commandName) as
+                | {
+                    autocomplete?: (
+                        interaction: AutocompleteInteraction
+                    ) => Promise<void>;
+                }
+                | undefined;
+
+            if (command?.autocomplete) {
+                await command.autocomplete(interaction);
+            }
+
+            return;
+        }
+
         if (!interaction.isChatInputCommand()) return;
 
-        // Restrict all bot commands to the #bot channel
+        // Restringir comandos ao canal #bot
         if (interaction.channelId !== BOT_CHANNEL_ID) {
             await interaction.reply({
                 content: '❌ Todos os comandos do bot só podem ser utilizados no canal <#1579541671895638156>.',
@@ -23,7 +53,7 @@ export default {
             console.error(`Command error: ${interaction.commandName}`, error);
 
             const response = {
-                content: 'An error occurred while executing this command.',
+                content: 'Ocorreu um erro ao executar este comando.',
                 ephemeral: true
             };
 
