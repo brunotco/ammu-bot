@@ -1,7 +1,8 @@
 export const VENDAS_CHANNEL_ID = '1503062061322735777';
 
 export const VENDA_ROLE_IDS = [
-    // Cargos autorizados a registar vendas
+    '1503051539827130378', // Patrão
+    '1503051874872463533'  // Gerente
 ];
 
 export const VENDA_EXCLUDED_ROLE_IDS = [
