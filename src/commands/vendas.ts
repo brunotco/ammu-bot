@@ -45,7 +45,7 @@ function formatarEuro(valor: number): string {
 }
 
 function calcularComissao(valor: number): number {
-    return Math.round(valor * 0.15 * 100) / 100;
+    return Math.round(valor * 0.20 * 100) / 100;
 }
 
 function calcularTotalComissao(vendas: Venda[]): number {
@@ -57,7 +57,12 @@ function calcularTotalComissao(vendas: Venda[]): number {
         .filter(v => v.tipo === 'limpo')
         .reduce((soma, v) => soma + v.valor, 0);
 
-    return calcularComissao(sujo) + calcularComissao(limpo);
+    // Sujo: retirar primeiro 15% da taxa de lavagem.
+    const sujoAposLavagem = sujo * 0.85;
+
+    // Comissão de 20% sobre o valor após a lavagem e sobre o limpo.
+    return calcularComissao(sujoAposLavagem) +
+           calcularComissao(limpo);
 }
 
 function agruparPorSemana(vendas: Venda[]): Map<string, Venda[]> {
