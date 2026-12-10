@@ -252,7 +252,7 @@ const command = {
             return;
         }
 
-        // Histórico geral
+        // Histórico geral simplificado
         if (subcommand === 'historico') {
             if (!hasAllowedRole(interaction, VENDA_ROLE_IDS)) {
                 await interaction.reply({
@@ -263,10 +263,6 @@ const command = {
             }
 
             const vendas = carregarVendas();
-            const semanas = agruparPorSemana(vendas);
-            const pendentes = vendas.filter(v =>
-                v.estadoPagamento === 'pendente'
-            );
 
             if (vendas.length === 0) {
                 await interaction.reply({
@@ -276,84 +272,95 @@ const command = {
                 return;
             }
 
-            const embeds: EmbedBuilder[] = [];
+            const semanas = agruparPorSemana(vendas);
 
-            const historico = new EmbedBuilder()
-                .setTitle('📚 Histórico de pagamentos')
+            const pendentes = vendas.filter(v =>
+                v.estadoPagamento === 'pendente'
+            );
+
+            const semanasPendentes = new Set(
+                pendentes.map(v => v.semanaId)
+            );
+
+            const resumo = new EmbedBuilder()
+                .setTitle('📚 Histórico de vendas')
                 .setDescription(
-                    'Estado dos pagamentos por semana.\n' +
-                    'Uma semana só fica paga quando todas as suas vendas estiverem pagas.'
-                );
+                    `📅 **Semanas registadas:** ${semanas.size}\n` +
+                    `🟡 **Semanas pendentes:** ${semanasPendentes.size}\n` +
+                    `💼 **Comissão por pagar:** ${formatarEuro(calcularTotalComissao(pendentes))}`
+                )
+                .setTimestamp();
 
-            let contador = 0;
-
-            for (const [semanaId, vendasSemana] of semanas) {
-                const pendentesSemana = vendasSemana.filter(v =>
-                    v.estadoPagamento === 'pendente'
-                );
-
-                const totalPendente = calcularTotalComissao(pendentesSemana);
-
-                historico.addFields({
-                    name: `📅 ${formatWeek(semanaId)}`,
-                    value: pendentesSemana.length > 0
-                        ? `🟡 **Pendente**\n` +
-                          `Vendas por pagar: **${pendentesSemana.length}**\n` +
-                          `Valor pendente: **${formatarEuro(totalPendente)}**`
-                        : `🟢 **Pago**`,
-                    inline: false
-                });
-
-                contador++;
-
-                // O Discord permite no máximo 25 campos por embed.
-                if (contador === 25) {
-                    embeds.push(historico);
-                    contador = 0;
-                    break;
-                }
-            }
-
-            if (contador > 0) {
-                embeds.push(historico);
-            }
-
-            // Resumo global, separado por vendedor.
+            // Agrupar vendas por vendedor.
             const porVendedor = new Map<string, Venda[]>();
 
-            for (const venda of pendentes) {
+            for (const venda of vendas) {
                 const lista = porVendedor.get(venda.funcionarioId) ?? [];
                 lista.push(venda);
                 porVendedor.set(venda.funcionarioId, lista);
             }
 
-            const resumo = new EmbedBuilder()
-                .setTitle('💰 Resumo geral dos valores pendentes')
-                .setDescription(
-                    `Vendas pendentes: **${pendentes.length}**\n` +
-                    `Vendedores com valores pendentes: **${porVendedor.size}**\n` +
-                    `**Total por pagar: ${formatarEuro(calcularTotalComissao(pendentes))}**`
+            // Ordenar vendedores pelo nome.
+            const vendedores = [...porVendedor.entries()]
+                .sort((a, b) =>
+                    a[1][0].funcionarioNome.localeCompare(
+                        b[1][0].funcionarioNome
+                    )
                 );
 
-            for (const [vendedorId, vendasVendedor] of porVendedor) {
+            for (const [vendedorId, vendasVendedor] of vendedores) {
+                const semanasVendedor = agruparPorSemana(vendasVendedor);
+
+                const linhas: string[] = [];
+
+                for (const [semanaId, vendasSemana] of semanasVendedor) {
+                    const vendasPendentesSemana = vendasSemana.filter(v =>
+                        v.estadoPagamento === 'pendente'
+                    );
+
+                    const vendasPagasSemana = vendasSemana.filter(v =>
+                        v.estadoPagamento === 'pago'
+                    );
+
+                    const comissaoTotal = calcularTotalComissao(vendasSemana);
+
+                    const comissaoPendente = calcularTotalComissao(
+                        vendasPendentesSemana
+                    );
+
+                    let estado: string;
+
+                    if (vendasPendentesSemana.length === 0) {
+                        estado = '🟢 Pago';
+                    } else if (vendasPagasSemana.length === 0) {
+                        estado = '🟡 Pendente';
+                    } else {
+                        estado = '🟠 Parcialmente pago';
+                    }
+
+                    const valor = vendasPendentesSemana.length > 0
+                        ? comissaoPendente
+                        : comissaoTotal;
+
+                    linhas.push(
+                        `${estado} **${formatWeek(semanaId)}** — ${formatarEuro(valor)}`
+                    );
+                }
+
                 resumo.addFields({
-                    name: `👤 <@${vendedorId}>`,
-                    value:
-                        `Semanas pendentes: **${agruparPorSemana(vendasVendedor).size}**\n` +
-                        `Total a pagar: **${formatarEuro(calcularTotalComissao(vendasVendedor))}**`,
-                    inline: true
+                    name: `👤 ${vendasVendedor[0].funcionarioNome}`,
+                    value: linhas.join('\n'),
+                    inline: false
                 });
 
-                if (resumo.data.fields && resumo.data.fields.length >= 24) {
+                // Limite de 25 campos por embed.
+                if (resumo.data.fields && resumo.data.fields.length >= 25) {
                     break;
                 }
             }
 
-            embeds.push(resumo.setTimestamp());
-
-            // Enviar os embeds em grupos de, no máximo, 10.
             await interaction.reply({
-                embeds: embeds.slice(0, 10),
+                embeds: [resumo],
                 ephemeral: true
             });
 
