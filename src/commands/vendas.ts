@@ -127,28 +127,14 @@ function criarResumoPagamentoPorSemana(vendas: Venda[]): EmbedBuilder {
 
         const comissao = calcularTotalComissao(vendasSemana);
 
-        embed.addFields(
-            {
-                name: `📅 ${formatWeek(semanaId)}`,
-                value: '\u200B',
-                inline: false
-            },
-            {
-                name: '💷 Sujo',
-                value: `**${formatarEuro(totalSujo)}**`,
-                inline: true
-            },
-            {
-                name: '💵 Limpo',
-                value: `**${formatarEuro(totalLimpo)}**`,
-                inline: true
-            },
-            {
-                name: '💼 Comissão',
-                value: `**${formatarEuro(comissao)}**`,
-                inline: true
-            }
-        );
+        embed.addFields({
+            name: `📅 ${formatWeek(semanaId)}`,
+            value:
+                `💷 **Sujo:** ${formatarEuro(totalSujo)}  │  ` +
+                `💵 **Limpo:** ${formatarEuro(totalLimpo)}  │  ` +
+                `💼 **Comissão:** ${formatarEuro(comissao)}`,
+            inline: false
+        });
     }
 
     embed.addFields({
