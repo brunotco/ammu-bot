@@ -92,17 +92,17 @@ function criarResumoPagamento(vendas: Venda[]): EmbedBuilder {
         .addFields(
             {
                 name: '💷 Sujo',
-                value: `**${formatarEuro(totalSujo)}**`,
+                value: `${formatarEuro(totalSujo)}`,
                 inline: true
             },
             {
                 name: '💵 Limpo',
-                value: `**${formatarEuro(totalLimpo)}**`,
+                value: `${formatarEuro(totalLimpo)}`,
                 inline: true
             },
             {
                 name: '💼 Comissão',
-                value: `**${formatarEuro(comissaoTotal)}**`,
+                value: `${formatarEuro(comissaoTotal)}`,
                 inline: false
             }
         );
@@ -444,10 +444,9 @@ const command = {
         });
 
         const embed = criarResumoPagamentoPorSemana(vendasVendedor)
-            .setTitle(`💰 Pagamento — ${membro.displayName}`)
+            .setTitle(`💰 Pendentes — ${membro.displayName}`)
             .setDescription(
-                `Resumo de todas as semanas anteriores com valores pendentes.\n` +
-                `Vendedor: <@${vendedorId}>\n` +
+                `Resumo de semanas anteriores com valores pendentes.\n` +
                 `A semana atual não está incluída.`
             );
 
