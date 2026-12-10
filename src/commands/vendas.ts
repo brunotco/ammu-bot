@@ -348,8 +348,8 @@ const command = {
                 }
 
                 resumo.addFields({
-                    name: `<@${vendedorId}>`,
-                    value: linhas.join('\n'),
+                    name: '\u200B',
+                    value: `👤 <@${vendedorId}>\n${linhas.join('\n')}`,
                     inline: false
                 });
 
