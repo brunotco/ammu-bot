@@ -16,11 +16,11 @@ export interface Rifa {
 
 interface RifasData {
     nomeLista: string;
+    messageIds: string[];
     rifas: Rifa[];
 }
 
 const dataFile = path.join(process.cwd(), 'data', 'rifas.json');
-const messageFile = path.join(process.cwd(), 'data', 'rifas-message.json');
 
 const CANAL_RIFAS_ID = '1579524736776540330';
 
@@ -28,7 +28,8 @@ export function loadRifas(): RifasData {
     if (!fs.existsSync(dataFile)) {
         return {
             nomeLista: 'Rifas',
-            rifas: []
+            rifas: [],
+            messageIds: []
         };
     }
 
@@ -36,17 +37,20 @@ export function loadRifas(): RifasData {
         fs.readFileSync(dataFile, 'utf-8')
     );
 
-    // Compatibilidade com o formato antigo, que era apenas um array.
     if (Array.isArray(dados)) {
         return {
             nomeLista: 'Rifas',
-            rifas: dados as Rifa[]
+            rifas: dados as Rifa[],
+            messageIds: []
         };
     }
 
     return {
         nomeLista: dados.nomeLista || 'Rifas',
-        rifas: Array.isArray(dados.rifas) ? dados.rifas : []
+        rifas: Array.isArray(dados.rifas) ? dados.rifas : [],
+        messageIds: Array.isArray(dados.messageIds)
+            ? dados.messageIds
+            : []
     };
 }
 
@@ -94,30 +98,6 @@ export function criarEmbedsRifas(dados: RifasData): EmbedBuilder[] {
     return embeds;
 }
 
-interface RifasMessageData {
-    messageIds: string[];
-}
-
-function carregarMensagens(): RifasMessageData {
-    if (!fs.existsSync(messageFile)) {
-        return { messageIds: [] };
-    }
-
-    return JSON.parse(
-        fs.readFileSync(messageFile, 'utf-8')
-    ) as RifasMessageData;
-}
-
-function guardarMensagens(dados: RifasMessageData): void {
-    fs.mkdirSync(path.dirname(messageFile), { recursive: true });
-
-    fs.writeFileSync(
-        messageFile,
-        JSON.stringify(dados, null, 2),
-        'utf-8'
-    );
-}
-
 export async function atualizarListaPublica(client: Client): Promise<void> {
     const channel = await client.channels.fetch(CANAL_RIFAS_ID);
 
@@ -128,20 +108,39 @@ export async function atualizarListaPublica(client: Client): Promise<void> {
     const textChannel = channel as TextChannel;
     const dados = loadRifas();
     const embeds = criarEmbedsRifas(dados);
-    const mensagensGuardadas = carregarMensagens();
+    const mensagensGuardadas = dados.messageIds;
     const novosIds: string[] = [];
 
     for (let i = 0; i < embeds.length; i++) {
-        const messageId = mensagensGuardadas.messageIds[i];
+        const messageId = mensagensGuardadas[i];
 
-        let mensagem = messageId
-            ? await textChannel.messages.fetch(messageId).catch(() => null)
-            : null;
+        let mensagem = null;
+
+        if (messageId) {
+            mensagem = await textChannel.messages
+                .fetch(messageId)
+                .catch(() => null);
+        }
 
         if (mensagem) {
-            mensagem = await mensagem.edit({ embeds: [embeds[i]] });
+            try {
+                mensagem = await mensagem.edit({
+                    embeds: [embeds[i]]
+                });
+            } catch (error: any) {
+                // Se a mensagem foi apagada, cria uma nova.
+                if (error.code === 10008) {
+                    mensagem = await textChannel.send({
+                        embeds: [embeds[i]]
+                    });
+                } else {
+                    throw error;
+                }
+            }
         } else {
-            mensagem = await textChannel.send({ embeds: [embeds[i]] });
+            mensagem = await textChannel.send({
+                embeds: [embeds[i]]
+            });
         }
 
         novosIds.push(mensagem.id);
@@ -150,11 +149,11 @@ export async function atualizarListaPublica(client: Client): Promise<void> {
     // Apaga mensagens antigas que já não sejam necessárias.
     for (
         let i = embeds.length;
-        i < mensagensGuardadas.messageIds.length;
+        i < mensagensGuardadas.length;
         i++
     ) {
         const mensagemAntiga = await textChannel.messages
-            .fetch(mensagensGuardadas.messageIds[i])
+            .fetch(mensagensGuardadas[i])
             .catch(() => null);
 
         if (mensagemAntiga) {
@@ -162,5 +161,6 @@ export async function atualizarListaPublica(client: Client): Promise<void> {
         }
     }
 
-    guardarMensagens({ messageIds: novosIds });
+    dados.messageIds = novosIds;
+    saveRifas(dados);
 }
