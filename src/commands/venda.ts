@@ -21,7 +21,7 @@ import {
     carregarVendas,
     guardarVendas,
     getWeekId
-} from '../utils/vendas-store.js';
+} from '../utils/stores/vendas-store.js';
 
 const command = {
     data: new SlashCommandBuilder()

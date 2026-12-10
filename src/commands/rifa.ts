@@ -1,27 +1,12 @@
+
 import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { RIFA_ROLE_IDS } from '../utils/permissions/rifas.js';
 import { hasAllowedRole } from '../utils/permissions/common.js';
-import fs from 'node:fs';
-import path from 'node:path';
-
-interface Rifa {
-    nome: string;
-    contacto: string;
-    numero: string;
-    data: string;
-}
-
-const dataFile = path.join(process.cwd(), 'data', 'rifas.json');
-
-function loadRifas(): Rifa[] {
-    if (!fs.existsSync(dataFile)) return [];
-    return JSON.parse(fs.readFileSync(dataFile, 'utf-8')) as Rifa[];
-}
-
-function saveRifas(rifas: Rifa[]): void {
-    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-    fs.writeFileSync(dataFile, JSON.stringify(rifas, null, 2), 'utf-8');
-}
+import {
+    loadRifas,
+    saveRifas,
+    atualizarListaPublica
+} from '../utils/stores/rifas-store.js';
 
 const command = {
     data: new SlashCommandBuilder()
@@ -51,7 +36,7 @@ const command = {
             });
             return;
         }
-        
+
         const numero = interaction.options.getString('numero', true).trim();
         const nome = interaction.options.getString('nome', true).trim();
         const contacto = interaction.options.getString('contacto', true).trim();
@@ -65,9 +50,9 @@ const command = {
         }
 
         try {
-            const rifas = loadRifas();
+            const dados = loadRifas();
 
-            if (rifas.some(rifa => rifa.numero === numero)) {
+            if (dados.rifas.some(rifa => rifa.numero === numero)) {
                 await interaction.reply({
                     content: `❌ O bilhete **${numero}** já está registado!`,
                     ephemeral: true
@@ -75,18 +60,27 @@ const command = {
                 return;
             }
 
-            rifas.push({
+            dados.rifas.push({
                 numero,
                 nome,
                 contacto,
                 data: new Date().toISOString()
             });
 
-            saveRifas(rifas);
+            saveRifas(dados);
+
+            let mensagem = '✅ **Rifa registada com sucesso!**';
+
+            try {
+                await atualizarListaPublica(interaction.client);
+            } catch (error) {
+                console.error('Erro ao atualizar a lista pública de rifas:', error);
+                mensagem += '\n⚠️ A lista pública não foi atualizada. A rifa ficou guardada.';
+            }
 
             await interaction.reply({
                 content:
-                    `✅ **Rifa registada com sucesso!**\n\n` +
+                    `${mensagem}\n\n` +
                     `**Bilhete:** ${numero}\n` +
                     `**Nome:** ${nome}\n` +
                     `**Contacto:** ${contacto}`,
@@ -94,6 +88,7 @@ const command = {
             });
         } catch (error) {
             console.error('Erro ao registar rifa:', error);
+
             await interaction.reply({
                 content: 'Ocorreu um erro ao guardar a rifa.',
                 ephemeral: true

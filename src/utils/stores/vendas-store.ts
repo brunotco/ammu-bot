@@ -87,9 +87,9 @@ export function carregarVendas(): Venda[] {
 
         const vendas = JSON.parse(conteudo) as Venda[];
 
-        // Calcular a data limite: há 3 meses.
+        // Calcular a data limite: 4 semanas.
         const dataLimite = new Date();
-        dataLimite.setMonth(dataLimite.getMonth() - 3);
+        dataLimite.setDate(dataLimite.getDate() - 28);
 
         // Manter todas as vendas pendentes.
         // Remover apenas vendas pagas há mais de 3 meses.

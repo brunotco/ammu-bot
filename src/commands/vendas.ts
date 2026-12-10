@@ -25,9 +25,9 @@ import {
     guardarVendas,
     getWeekId,
     formatWeek
-} from '../utils/vendas-store.js';
+} from '../utils/stores/vendas-store.js';
 
-import type { Venda } from '../utils/vendas-store.js';
+import type { Venda } from '../utils/stores/vendas-store.js';
 
 const vendasPendentes = new Map<
     string,
